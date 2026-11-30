@@ -744,7 +744,9 @@ export function registerAgentTeamsTools(ctx: Context, config: ToolsConfig): Agen
       if (!staged && !allowPendingEdits) requireStagedTeam(fresh)
       if (fresh.halted === true) throw new Error('team is halted; resume before editing tasks')
       if (!staged && mutations.some(mutation => mutation.action !== 'update_task')) {
-        throw new Error('a running team only permits update_task edits to pending, never-started tasks; roster and removal edits require a staged plan')
+        throw new Error('agent_teams_edit_plan only updates pending, never-started tasks while the team is running. '
+          + 'Use agent_teams_create_task, agent_teams_add_member, agent_teams_remove_member, agent_teams_reassign_task, '
+          + 'or agent_teams_update_task for other changes on a running team.')
       }
       for (const mutation of mutations) {
         if (mutation.action === 'update_member') {
@@ -967,6 +969,7 @@ export function registerAgentTeamsTools(ctx: Context, config: ToolsConfig): Agen
           members: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
             name: { type: 'string', required: true }, role: { type: 'string', description: 'Member role token. Use one of: engineer、qa、security、researcher、designer、docs、data、operator、audio、video. Pick the closest bucket instead of inventing a new role name — an unknown role loses its role artwork and falls back to the vendor image. Chinese role words are accepted, but the token list is preferred.' },
             provider: { type: 'string' }, model: { type: 'string' }, reasoning_effort: { type: 'string' },
+            executionPrompt: { type: 'string', description: 'Optional member-specific execution prompt.' },
             tool_policy: { type: 'string', description: 'Optional owner-declared tool-policy id for this member.' },
           } } },
           tasks: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
@@ -2616,6 +2619,7 @@ async function initializeProfileTeam(input: {
       provider: trimmedOptional(member.provider),
       model: trimmedOptional(member.model),
       reasoning_effort: trimmedOptional(member.reasoning_effort),
+      executionPrompt: trimmedOptional(member.executionPrompt),
       tool_policy: trimmedOptional(member.tool_policy),
     })),
   }
@@ -2896,7 +2900,7 @@ function renderStatus(value: JsonValue): string {
     team.loop_state && team.loop_state !== 'running' && team.loop_state !== 'halted' && team.loop_state !== 'escalated'
       ? team.loop_state
       : undefined,
-  ].filter((item): item is string => item !== undefined)
+  ].filter((item, index, all): item is string => item !== undefined && all.indexOf(item) === index)
   const lines: string[] = [
     `Team "${team.team_name}"${team.description ? ` — ${team.description}` : ''}${flags.length > 0 ? ` [${flags.join(', ')}]` : ''}`,
     ...team.profile === undefined ? [] : [`Profile: ${team.profile.name}${team.profile.task_planning ? ` [${team.profile.task_planning}]` : ''}${team.profile.protocol ? ` — ${team.profile.protocol}` : ''}`],

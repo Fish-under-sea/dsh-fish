@@ -222,6 +222,37 @@ export function sessionOwnEvents(session) {
         return unsupported('missing ownEvents/legacy session log');
     return legacy.events.slice(legacy.header.seedLength ?? 0);
 }
+/**
+ * Search child-owned history in bounded reads on hosts with ranged snapshots.
+ * Stop at the first match in the requested direction without copying the full log.
+ */
+export function findOwnSessionEvent(session, matches, options = {}) {
+    const { order = 'oldest', fromSeq = 0 } = options;
+    const start = Math.max(session.inheritedEventCount, fromSeq);
+    const end = session.seq;
+    const search = (events) => {
+        if (order === 'oldest')
+            return events.find(matches);
+        for (let i = events.length - 1; i >= 0; i--) {
+            const event = events[i];
+            if (matches(event))
+                return event;
+        }
+    };
+    if (typeof session.snapshotEvents !== 'function' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+        return search(sessionOwnEvents(session));
+    }
+    const batchSize = 256;
+    let cursor = order === 'oldest' ? start : end;
+    while (order === 'oldest' ? cursor < end : cursor > start) {
+        const from = order === 'oldest' ? cursor : Math.max(start, cursor - batchSize);
+        const to = order === 'oldest' ? Math.min(end, cursor + batchSize) : cursor;
+        const event = search(session.snapshotEvents(from, to));
+        if (event !== undefined)
+            return event;
+        cursor = order === 'oldest' ? to : from;
+    }
+}
 /** Legacy hosts log each chunk separately; current hosts embed the committed stream. */
 export function outputLimitTurn(event) {
     const record = event;

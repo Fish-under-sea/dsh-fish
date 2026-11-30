@@ -32,7 +32,7 @@ test('every package declares a top-level engines.dsh range', () => {
 
 test('engines.dsh accepts the current and next 0.2.2 prereleases', () => {
   for (const { path, json } of manifests) {
-    for (const runtime of ['0.2.2-rc.3', '0.2.2-rc.4', '0.2.2', '0.2.2-rc.5', '0.2.3-alpha.1']) {
+    for (const runtime of ['0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.1', '0.2.3-alpha.3']) {
       assert.ok(satisfies(runtime, json.engines.dsh), `${path} should accept dsh ${runtime}`)
     }
   }
@@ -53,9 +53,11 @@ test('dsh.engines.dsh mirrors the top-level range', () => {
   }
 })
 
-test('compatibility.json lists 0.2.2-rc.4 as a supported host', () => {
+test('compatibility.json lists 0.2.2-rc.5 and 0.2.1-rc.3 as supported hosts', () => {
   const compatibility = JSON.parse(readFileSync('packages/dsh-agent-teams-fish/compatibility.json', 'utf8'))
   const hosts = compatibility.supportedHosts.map(host => host.version)
-  assert.ok(hosts.includes('0.2.2-rc.4'), `supported hosts: ${hosts.join(', ')}`)
+  assert.ok(hosts.includes('0.2.2-rc.5'), `supported hosts: ${hosts.join(', ')}`)
+  assert.ok(hosts.includes('0.2.1-rc.3'), `supported hosts: ${hosts.join(', ')}`)
+  assert.equal(compatibility.recommendedHost, '0.2.2-rc.5')
   assert.ok(satisfies(compatibility.recommendedHost, '>=0.2.2-rc.3 <0.3.0'))
 })

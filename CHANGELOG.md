@@ -4,6 +4,13 @@
 
 ---
 
+## 2.3.0（2026-11-30）
+
+- **适配 DSH 0.2.2-rc.5（及 0.2.3-alpha.3）**：全量十一个成员与聚合包保持顶层 `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`；`packages/dsh-agent-teams-fish/compatibility.json` 推荐宿主升级为 `0.2.2-rc.5` 并补齐 `0.2.1-rc.3` 兼容项；同步更新 `scripts/compatibility-tdd.mjs` 校验 `0.2.2-rc.5` 与 `0.2.3-alpha.3`。
+- **AgentTeams 追上游 v0.1.31**：合入上游 `NanmiCoder/dsh-agent-teams` v0.1.31 增量修复——新增 `findOwnSessionEvent` 分页有界读取子会话历史（替代全量拷贝）与 `ownSubagentDescriptor` 增量缓存；成员挂起（parked attempt）时向 captain 发送一次去重提醒并在引导轮次保留挂起状态；拒绝创建空 `subject` 任务；inline 团队成员保留 `executionPrompt` 字段；`renderStatus` 头部 flag 去重；改进 `agent_teams_edit_plan` 运行期报错指引。
+- **其余上游核对**：`HaoyueQin/dsh-better-reasoning-effort`（v0.5.4）与 `x-feichen/dsh-skill-lens` 已处于最新同步状态。
+- **统一版本**：十一个成员与聚合包统一升至 **2.3.0**，依赖逐项精确固定。
+
 ## 2.2.3（2026-11-18）
 
 - **适配 DSH 0.2.2-rc.4（关键）**：所有包补顶层 `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`。`@deepseek-ai/dsh-app-boot` 的 `plugin-compatibility` 只读顶层 `engines.dsh`；此前只有嵌套 `dsh.engines.dsh` 时判定退化为逐个 `@deepseek-ai` peer 比对，0.2.2-rc.4 不在枚举内 → `dsh: disabling profile plugin row "agent-teams"`，AgentTeams 整行被禁用，模型菜单里的「启用AgentTeam」开关与团队工具一起消失。补上后 0.2.2 全部预发布线可用；`peerDependencies` 的 `@deepseek-ai` 项统一为 `^0.2.2-rc.3`；`compatibility.json` 推荐版本改为 0.2.2-rc.4。新增 `scripts/compatibility-tdd.mjs`（5 项）覆盖接受/拒绝区间与字段镜像。

@@ -4,6 +4,13 @@
 
 ---
 
+## 2.3.0 (2026-11-30)
+
+- **DSH 0.2.2-rc.5 (and 0.2.3-alpha.3) support**: all eleven members and the aggregate keep top-level `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`; `packages/dsh-agent-teams-fish/compatibility.json` advances `recommendedHost` to `0.2.2-rc.5` and includes `0.2.1-rc.3`; `scripts/compatibility-tdd.mjs` now verifies `0.2.2-rc.5` and `0.2.3-alpha.3`.
+- **AgentTeams synced to upstream v0.1.31**: integrated `NanmiCoder/dsh-agent-teams` v0.1.31 fixes — bounded paged session history scan (`findOwnSessionEvent`) and incremental `ownSubagentDescriptor` caching; single deduplicated parked-attempt notice to the captain and preservation of parked attempts across guidance turns; rejection of blank task `subject`; preservation of inline member `executionPrompt`; deduplicated `renderStatus` header flags; clearer runtime `agent_teams_edit_plan` error message.
+- **Other upstreams verified**: `HaoyueQin/dsh-better-reasoning-effort` (v0.5.4) and `x-feichen/dsh-skill-lens` are already up to date.
+- **Version**: all eleven members and the aggregate are bumped to **2.3.0** with exact dependency pins.
+
 ## 2.2.3 (2026-11-18)
 
 - **DSH 0.2.2-rc.4 support (critical)**: every package now declares a top-level `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`. `@deepseek-ai/dsh-app-boot`'s `plugin-compatibility` reads only the top-level `engines.dsh`; with just the nested `dsh.engines.dsh` the check fell back to enumerating every `@deepseek-ai` peer, and 0.2.2-rc.4 was not in the list → `dsh: disabling profile plugin row "agent-teams"`, which removed both the Enable AgentTeam switch and the team tools. The whole 0.2.2 prerelease line is accepted now; `@deepseek-ai` peers are pinned to `^0.2.2-rc.3`; `compatibility.json` recommends 0.2.2-rc.4. New `scripts/compatibility-tdd.mjs` (5 cases) covers accept/reject ranges and field mirroring.
