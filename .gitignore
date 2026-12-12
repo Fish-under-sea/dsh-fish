@@ -9,4 +9,7 @@ node_modules/
 # 本地打包暂存（scripts/pack-tarball.mjs 使用）
 .pack/
 .npmcache/
+# 沙箱内全局 pnpm store 不可写时的本地替代（仅本机使用）
+.pnpm-store/
+.pnpm-cache/
 
