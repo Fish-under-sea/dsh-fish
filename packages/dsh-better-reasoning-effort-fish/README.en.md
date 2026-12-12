@@ -91,16 +91,16 @@ Since 2.3.0 this package follows the rest of the monorepo: DSH **≥ 0.2.2-rc.3*
 
 ```sh
 # Desktop
-dsh plugin --profile desktop add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile desktop add @fish-under-sea/dsh-fish@2.3.1
 
 # Web
-dsh plugin --profile web add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile web add @fish-under-sea/dsh-fish@2.3.1
 ```
 
 The aggregation package pins all ten members to exact versions, so installing it brings every plugin released alongside this one. If you only need this plugin, install it on its own:
 
 ```sh
-dsh plugin --profile web add @fish-under-sea/dsh-better-reasoning-effort-fish@2.3.0
+dsh plugin --profile web add @fish-under-sea/dsh-better-reasoning-effort-fish@2.3.1
 ```
 
 DSH's bundled pnpm uses a 24-hour `minimum-release-age`, so unpinned installs may temporarily resolve to an older release; pinning bypasses that wait. **Restart DSH** and hard-refresh the browser after installation.

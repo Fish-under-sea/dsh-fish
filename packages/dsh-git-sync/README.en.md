@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-git-sync
 
-**2.3.0 · Git Sync**
+**2.3.1 · Git Sync**
 
 Syncs selected DSH configuration to a private Git repository and restores it.
 
@@ -13,10 +13,10 @@ Previews, commits, pulls and restores selected DSH configuration through a priva
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-git-sync@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-git-sync@2.3.1
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 

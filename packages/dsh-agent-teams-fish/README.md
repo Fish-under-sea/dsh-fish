@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-agent-teams-fish
 
-**2.3.0 · 同步上游 v0.1.30 · dsh-fish 聚合成员 · 持久团队协作与 Fish 厂商美术**
+**2.3.1 · 同步上游 v0.1.30 · dsh-fish 聚合成员 · 持久团队协作与 Fish 厂商美术**
 
 [English](README.en.md)
 
@@ -10,10 +10,10 @@
 
 ```sh
 # 聚合安装（推荐，含全部成员）
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.1
 
 # 或单独安装本成员
-dsh plugin --profile <profile> add @fish-under-sea/dsh-agent-teams-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-agent-teams-fish@2.3.1
 ```
 
 聚合已包含本成员，不要重复挂载。安装后重启 DSH。Node 要求 `>=24.9`。推荐宿主 `0.2.2-rc.3`；`0.2.2-rc.2`、`0.2.2-rc.1` 等旧版本仍在支持列表内。精确支持列表以 [compatibility.json](compatibility.json) 为唯一事实源，不以桌面应用版本推断核心版本。

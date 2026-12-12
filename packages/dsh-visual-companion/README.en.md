@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-visual-companion
 
-**2.3.0 · Visual Companion**
+**2.3.1 · Visual Companion**
 
 Turns page selections into a user message that wakes a DSH session.
 
@@ -13,10 +13,10 @@ Binds a visual-companion directory and delivers submitted selections and notes a
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-visual-companion@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-visual-companion@2.3.1
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 

@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-settings-nav-order
 
-**2.3.0 · Settings Navigation and Command Menu Order**
+**2.3.1 · Settings Navigation and Command Menu Order**
 
 Reorders settings navigation and the slash-command menu.
 
@@ -24,10 +24,10 @@ The `acp` and `acp-cache` descriptions also follow the Chinese or English interf
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@2.3.1
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 

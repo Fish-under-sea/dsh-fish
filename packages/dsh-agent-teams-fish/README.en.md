@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-agent-teams-fish
 
-**2.3.0 · Upstream v0.1.30 synced · dsh-fish bundle member · Durable teams with Fish vendor artwork**
+**2.3.1 · Upstream v0.1.30 synced · dsh-fish bundle member · Durable teams with Fish vendor artwork**
 
 [简体中文](README.md)
 
@@ -10,10 +10,10 @@ Since 2.3.0 this package lives in the [Fish-under-sea/dsh-fish](https://github.c
 
 ```sh
 # Bundle install (recommended, includes every member)
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.1
 
 # Or install this member alone
-dsh plugin --profile <profile> add @fish-under-sea/dsh-agent-teams-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-agent-teams-fish@2.3.1
 ```
 
 The bundle already includes this member; do not mount twice. Restart DSH after installation. Requires Node `>=24.9`. Recommended Host: `0.2.2-rc.3`; older targets such as `0.2.2-rc.2` and `0.2.2-rc.1` remain supported. [compatibility.json](compatibility.json) is the exact support authority; desktop and core versions are distinct.

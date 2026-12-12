@@ -14,7 +14,7 @@
   <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
 </p>
 
-<p><b>2.3.0 · Personal DSH (DeepSeek Harness) plugin bundle: 11 self-built and adapted plugins in one pnpm workspace.</b></p>
+<p><b>2.3.1 · Personal DSH (DeepSeek Harness) plugin bundle: 11 self-built and adapted plugins in one pnpm workspace.</b></p>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 ## ✨ Included Plugins (11-in-1)
 
-All 11 members are **2.3.0** and live under `packages/` in this repository. The aggregate itself is **2.3.0**, with exact dependency pins.
+All 11 members are **2.3.1** and live under `packages/` in this repository. The aggregate itself is **2.3.1**, with exact dependency pins.
 
 | Plugin | npm | Capabilities |
 | --- | --- | --- |
@@ -42,10 +42,10 @@ All 11 members are **2.3.0** and live under `packages/` in this repository. The 
 ## 🚀 Quick Install
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.1
 ```
 
-Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; minimum Host `0.2.2-rc.3`. Every member retains its own Host compatibility declaration.
+Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; Host `>=0.2.2-rc.3` and not compatible with `0.3.0` prereleases. Every member retains its own Host compatibility declaration.
 
 ### Optional: Install Jailbreak Separately
 
@@ -59,22 +59,21 @@ Its own `cordis.patch.yml` performs the host prompt rewrite; the bundle no longe
 
 ## 📖 What's New & Migration
 
-### What's New in 2.3.0
+### What's New in 2.3.1
 
-**2.3.0: DSH 0.2.2-rc.5 support, and a dedicated deep-blue DeepSeek dark palette.**
+**2.3.1: fixes the four 2.3.0 member tarballs that shipped without `lib/` (Issue #3), and narrows the Host range.**
 
-- **DSH 0.2.2-rc.5 support**: Every package now declares a top-level `engines.dsh` (`>=0.2.2-rc.3 <0.3.0`), preventing peer-by-peer fallback from disabling `agent-teams`, guarded by `scripts/compatibility-tdd.mjs`.
-- **DeepSeek dark palette**: Dedicated deep-blue dark variant (deep navy track, deep-blue → light-blue progress fill, blue glow and knob, `#6cb6ff` text), keeping all dark/light track and flare palettes from 2.2.2.
-- **AgentTeams sync & takeover**: Synced upstream v0.1.30 (0.2.2 subagent tree manager & `subagent-settled.stopReason`); includes the 2.1.1 `ctx.get('agentTeams')` fix; Fish owns the Enable AgentTeam switch and disables official team rows in the bundle layer.
-- **Empty-input send dedupe**: Approval Guide allows only one successful write path and normalizes the editor to a single copy before submit.
-- **Unified versioning**: All 11 members and the aggregate share **2.3.0**; Git Graph remains retired; Jailbreak installs separately.
+- **Missing `lib/` fixed (Issue #3)**: `scripts/pack-tarball.mjs` expanded `files` with single-segment wildcards only, so `lib/**/*.js` silently expanded to nothing and the 2.3.0 tarballs of `dsh-client-ui-task-board-fish`, `dsh-ssh-fish`, `dsh-usage-fish` and `dsh-session-archive-fish` contained no `lib/` at all — the Host failed to load them. Multi-segment globs are now supported (`**` matches zero or more segments), the expansion lives in `scripts/lib/pack-files.mjs` so the contract test can reuse it, and trailing-slash entries (`lib/`) are normalized.
+- **New artifact contract gate**: `scripts/release-contract.test.mjs` now asserts that every member's `main` and `exports` entry files are actually staged into its tarball (red first, then green).
+- **Host range narrowed to `>=0.2.2-rc.3 <0.3.0-0`**: `0.3.0-alpha.1` is published on npm but this repository is not adapted to it; the previous `<0.3.0` bound accepted it and loaded a bundle whose members cannot start. A `0.3.0` Host now rejects the bundle explicitly, guarded by a new rejection assertion in `scripts/compatibility-tdd.mjs`.
+- **Unified versioning**: All 11 members and the aggregate share **2.3.1** with exact dependency pins.
 
 ### Migrating & Coexistence
 
 - Back up `$DSH_HOME`, the profile manifest, patches, and any locally linked sources first.
 - **Effort and AgentTeams are now bundled**: Remove standalone `@fish-under-sea/dsh-better-reasoning-effort-fish` (0.5.x) or `@fish-under-sea/dsh-agent-teams-fish` (1.1.0) installs and bundle rows before upgrading to avoid double mounting.
 - **Git Graph & Jailbreak remain standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
-- **Deprecated releases**: Versions below `2.3.0` are deprecated on npm; install `@fish-under-sea/dsh-fish@2.3.0` and manually clean up legacy standalone rows in the plugin manager before restarting.
+- **Deprecated releases**: Versions below `2.3.0` are deprecated on npm; 2.3.0 ships four members without `lib/`, so install `@fish-under-sea/dsh-fish@2.3.1` and manually clean up legacy standalone rows in the plugin manager before restarting.
 - **Coexistence & data**: Do not enable upstream `dsh-web-all` or `skill-lens` alongside Fish rows. Data stays under `$DSH_HOME` or the workspace (SSH credentials may be stored in plain text; physical deletion is irreversible; Git sync is not a full backup; schedules and team runs consume real model quota).
 
 ## 🛠️ Development & Verification

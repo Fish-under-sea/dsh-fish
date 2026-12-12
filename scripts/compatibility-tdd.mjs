@@ -40,7 +40,9 @@ test('engines.dsh accepts the current and next 0.2.2 prereleases', () => {
 
 test('engines.dsh rejects unsupported and next-major runtimes', () => {
   for (const { path, json } of manifests) {
-    for (const runtime of ['0.2.2-rc.2', '0.2.1-rc.2', '0.3.0', '1.0.0']) {
+    // 0.3.0-alpha.1 已在 npm 发布，但本仓库尚未适配：区间必须拒绝它，
+    // 否则宿主会接受并加载一个成员全部起不来的聚合包（fail-closed）。
+    for (const runtime of ['0.2.2-rc.2', '0.2.1-rc.2', '0.3.0-alpha.1', '0.3.0-alpha.2', '0.3.0', '1.0.0']) {
       assert.ok(!satisfies(runtime, json.engines.dsh), `${path} should reject dsh ${runtime}`)
     }
   }

@@ -16,7 +16,7 @@
 
 </div>
 
-> **2.3.0：本包已并入 `dsh-fish` 单仓，作为 `packages/dsh-better-reasoning-effort-fish` 工作区成员随聚合包 [`@fish-under-sea/dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) `2.3.0` 一同构建与发布。** 功能为上游 v0.5.4 同步与八款大肥鱼主题；安装与升级方式见[安装](#安装)。浏览器交互与真实 DSH 运行验证仍待补充，详见[开发与测试](#开发与测试)。
+> **2.3.1：本包已并入 `dsh-fish` 单仓，作为 `packages/dsh-better-reasoning-effort-fish` 工作区成员随聚合包 [`@fish-under-sea/dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) `2.3.1` 一同构建与发布。** 功能为上游 v0.5.4 同步与八款大肥鱼主题；安装与升级方式见[安装](#安装)。浏览器交互与真实 DSH 运行验证仍待补充，详见[开发与测试](#开发与测试)。
 
 ## 原作者与授权（请先读）
 
@@ -91,16 +91,16 @@
 
 ```sh
 # 桌面版
-dsh plugin --profile desktop add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile desktop add @fish-under-sea/dsh-fish@2.3.1
 
 # Web 版
-dsh plugin --profile web add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile web add @fish-under-sea/dsh-fish@2.3.1
 ```
 
 聚合包以精确版本固定十个成员，安装它即得到与本包同批发布的其余插件。只需要这一个插件时，也可以单独安装：
 
 ```sh
-dsh plugin --profile web add @fish-under-sea/dsh-better-reasoning-effort-fish@2.3.0
+dsh plugin --profile web add @fish-under-sea/dsh-better-reasoning-effort-fish@2.3.1
 ```
 
 DSH 内置 pnpm 的 `minimum-release-age` 为 24 小时，不指定版本时可能暂时解析到更旧的版本；指定版本可跳过该等待。安装后**重启 DSH** 并强制刷新浏览器。
@@ -220,7 +220,7 @@ npm run build       # lib/*.js + lib/client.js
 
 ## 与聚合包的关系
 
-2.3.0 起本包在 [`dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) 单仓内，与其余成员同批构建、同版本发布；聚合包 [`@fish-under-sea/dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) 以精确版本固定它，也可按[安装](#安装)一节单独安装本包。历史独立仓库（<https://github.com/Fish-under-sea/dsh-better-reasoning-effort-fish>）只保留 0.5.x 的 tag 与已发布版本，不再继续更新；升级请安装 2.3.0。
+2.3.0 起本包在 [`dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) 单仓内，与其余成员同批构建、同版本发布；聚合包 [`@fish-under-sea/dsh-fish`](https://github.com/Fish-under-sea/dsh-fish) 以精确版本固定它，也可按[安装](#安装)一节单独安装本包。历史独立仓库（<https://github.com/Fish-under-sea/dsh-better-reasoning-effort-fish>）只保留 0.5.x 的 tag 与已发布版本，不再继续更新；升级请安装 2.3.1。
 
 ## 许可
 

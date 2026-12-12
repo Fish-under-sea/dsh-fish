@@ -14,7 +14,7 @@
   <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
 </p>
 
-<p><b>2.3.0 · 自用 DSH（DeepSeek Harness）插件聚合包：一个 pnpm 工作区装齐 11 个自建与适配插件。</b></p>
+<p><b>2.3.1 · 自用 DSH（DeepSeek Harness）插件聚合包：一个 pnpm 工作区装齐 11 个自建与适配插件。</b></p>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 ## ✨ 插件清单（11 合 1）
 
-以下 11 个成员当前均为 **2.3.0**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **2.3.0**，依赖逐项精确固定。
+以下 11 个成员当前均为 **2.3.1**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **2.3.1**，依赖逐项精确固定。
 
 | 插件 | npm | 功能 |
 | --- | --- | --- |
@@ -42,10 +42,10 @@
 ## 🚀 快速安装
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@2.3.1
 ```
 
-安装后重启 DSH。桌面版无 CLI 时在插件管理器添加同名包。需要 Node `>=24.9`；宿主最低 `0.2.2-rc.3`。各成员的宿主声明分别生效。
+安装后重启 DSH。桌面版无 CLI 时在插件管理器添加同名包。需要 Node `>=24.9`；宿主 `>=0.2.2-rc.3` 且不兼容 `0.3.0` 预发布。各成员的宿主声明分别生效。
 
 ### 可选：单独安装破甲
 
@@ -59,22 +59,21 @@ dsh plugin --profile <profile> add https://github.com/Fish-under-sea/dsh-purge/a
 
 ## 📖 本次更新与迁移说明
 
-### 2.3.0 更新要点
+### 2.3.1 更新要点
 
-**2.3.0：适配 DSH 0.2.2-rc.5，DeepSeek 暗色改为专门的深蓝配色。**
+**2.3.1：修复 2.3.0 四个子包 tarball 缺 `lib/` 导致宿主加载失败（Issue #3），并收窄宿主区间。**
 
-- **适配 DSH 0.2.2-rc.5**：每个包补上顶层 `engines.dsh`（`>=0.2.2-rc.3 <0.3.0`），避免退化为逐个 `@deepseek-ai` peer 比对导致 `agent-teams` 整行禁用；新增 `scripts/compatibility-tdd.mjs` 回归。
-- **DeepSeek 暗色配色**：暗色模式下 DeepSeek 改为专门的深蓝配色（深海军蓝轨道 + 深蓝→浅蓝进度填充 + 蓝色光效与滑块），文字取 `#6cb6ff`；2.2.2 起的明暗轨道与特效全部保留。
-- **AgentTeams 同步与接管**：同步上游 v0.1.30（适配 0.2.2 子代理树管理器与 `subagent-settled.stopReason`）；包含 2.1.1 `ctx.get('agentTeams')` 修复；模型与推理菜单里的团队开关由 Fish 接管，官方团队任务工具与 UI 行在 bundle 层停用。
-- **空输入发送去重**：审批说明的空输入自动发送收敛为唯一写入路径。
-- **统一版本与边界**：11 个成员与聚合包统一为 **2.3.0**；Git 图谱继续退役；破甲仍需单独安装。
+- **修复打包漏 `lib/`（Issue #3）**：`scripts/pack-tarball.mjs` 的 `files` 展开此前只支持单段通配，`lib/**/*.js` 会静默返回空列表，导致 `dsh-client-ui-task-board-fish`、`dsh-ssh-fish`、`dsh-usage-fish`、`dsh-session-archive-fish` 四个 2.3.0 tarball 完全不含 `lib/`，宿主加载即失败。现已支持多段通配（`**` 匹配零或多段），展开逻辑抽到 `scripts/lib/pack-files.mjs` 供契约测试复用；`files` 的尾斜杠写法（`lib/`）一并规范。
+- **新增产物契约门禁**：`scripts/release-contract.test.mjs` 增加「每个成员的 `main` 与 `exports` 入口文件都必须被打进 tarball」断言（先红后绿），防止同类漏包再次发生。
+- **宿主区间收窄为 `>=0.2.2-rc.3 <0.3.0-0`**：`0.3.0-alpha.1` 已在 npm 发布，但本仓库尚未适配；原区间 `<0.3.0` 会接受它并加载一个成员全部起不来的聚合包。收窄后 `0.3.0` 宿主会明确拒绝加载，`scripts/compatibility-tdd.mjs` 增加对应拒绝断言。
+- **统一版本**：11 个成员与聚合包统一为 **2.3.1**，依赖逐项精确固定。
 
 ### 从旧版迁移与共存边界
 
 - 先安全备份 `$DSH_HOME`、profile 清单和补丁；本地 link 插件源码需另外备份。
 - **effort 与 AgentTeams 已改为聚合成员**：若 profile 里单独装过 `@fish-under-sea/dsh-better-reasoning-effort-fish`（0.5.x）或 `@fish-under-sea/dsh-agent-teams-fish`（1.1.0），请先移除单独安装与对应 bundle 行，避免重复挂载。
 - **Git 图谱与破甲不内置**：Git 图谱按需单装 `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2`（切勿与聚合同时挂载）；破甲由独立包管理。
-- **旧版弃用**：`<2.3.0` 版本已在 npm 标记 deprecated，请安装 `@fish-under-sea/dsh-fish@2.3.0`；更新聚合不会自动清理 profile 中的旧独立包或覆盖行。
+- **旧版弃用**：`<2.3.0` 版本已在 npm 标记 deprecated；2.3.0 存在子包缺 `lib/` 的缺陷，请安装 `@fish-under-sea/dsh-fish@2.3.1`；更新聚合不会自动清理 profile 中的旧独立包或覆盖行。
 - **共存与数据**：切勿同时启用同功能的上游 `dsh-web-all` 行或上游 `skill-lens` 行；配置与业务数据保留在 `$DSH_HOME` 或工作区中（SSH 凭据可能明文保存；会话物理删除不可撤回；Git 同步不等于完整备份；调度与团队执行消耗真实模型额度）。
 
 ## 🛠️ 开发与检查

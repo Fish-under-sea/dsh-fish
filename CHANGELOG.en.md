@@ -4,6 +4,13 @@
 
 ---
 
+## 2.3.1 (2026-12-12)
+
+- **Issue #3 fixed (four member tarballs shipped without `lib/`)**: `scripts/pack-tarball.mjs` expanded `files` with single-segment wildcards only, so `lib/**/*.js` silently expanded to nothing (`dirname` produced the non-existent `lib/**`), and the 2.3.0 tarballs of `dsh-client-ui-task-board-fish`, `dsh-ssh-fish`, `dsh-usage-fish` and `dsh-session-archive-fish` contained no `lib/` at all — the Host failed to load them. Multi-segment globs are now supported (`**` matches zero or more segments), the expansion lives in `scripts/lib/pack-files.mjs` shared by the packer and the contract test, and trailing-slash entries (`lib/`) normalize to the same keys.
+- **New artifact contract gate**: `scripts/release-contract.test.mjs` asserts that every member's `main` and `exports` entry files are staged into its tarball; the assertion reproduced the failure first, then passed after the fix.
+- **Host range narrowed to `>=0.2.2-rc.3 <0.3.0-0`**: `0.3.0-alpha.1` is published on npm but this repository is not adapted to it, and the previous `<0.3.0` bound accepted it; `scripts/compatibility-tdd.mjs` now rejects `0.3.0-alpha.1` / `0.3.0-alpha.2`. Side effect: a Host on a 0.3.0 prerelease now refuses the bundle explicitly instead of loading a half-broken one.
+- **Version**: all eleven members and the aggregate are bumped to **2.3.1** with exact dependency pins.
+
 ## 2.3.0 (2026-11-30)
 
 - **DSH 0.2.2-rc.5 (and 0.2.3-alpha.3) support**: all eleven members and the aggregate keep top-level `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`; `packages/dsh-agent-teams-fish/compatibility.json` advances `recommendedHost` to `0.2.2-rc.5` and includes `0.2.1-rc.3`; `scripts/compatibility-tdd.mjs` now verifies `0.2.2-rc.5` and `0.2.3-alpha.3`.

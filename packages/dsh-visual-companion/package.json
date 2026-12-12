@@ -1,6 +1,6 @@
 {
   "name": "@fish-under-sea/dsh-visual-companion",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "icon": "./icon.png",
   "description": "把「视觉伴侣页面上的提交」变成一条用户消息：用户在网页上点选、写备注、按提交，DSH 会话自动起一轮继续工作，不必回终端复述。",
   "type": "module",
@@ -29,7 +29,7 @@
   },
   "engines": {
     "node": ">=24.9",
-    "dsh": ">=0.2.2-rc.3 <0.3.0"
+    "dsh": ">=0.2.2-rc.3 <0.3.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "^0.2.2-rc.3",
@@ -74,7 +74,7 @@
   },
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.3 <0.3.0"
+      "dsh": ">=0.2.2-rc.3 <0.3.0-0"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"

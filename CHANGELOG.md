@@ -4,6 +4,13 @@
 
 ---
 
+## 2.3.1（2026-12-12）
+
+- **修复 Issue #3（四个子包 tarball 缺 `lib/`）**：`scripts/pack-tarball.mjs` 的 `files` 展开此前只支持单段通配，`lib/**/*.js` 会因 `dirname` 得到不存在的 `lib/**` 而静默返回空列表，导致 `dsh-client-ui-task-board-fish`、`dsh-ssh-fish`、`dsh-usage-fish`、`dsh-session-archive-fish` 四个 2.3.0 tarball 完全不含 `lib/`，宿主加载即失败。现支持多段通配（`**` 匹配零或多段），展开逻辑抽到 `scripts/lib/pack-files.mjs` 供打包脚本与契约测试共用；`files` 的尾斜杠写法（`lib/`）规范化为同一批键。
+- **新增产物契约门禁**：`scripts/release-contract.test.mjs` 增加「每个成员的 `main` 与 `exports` 入口文件都必须被打进 tarball」断言，先复现红灯再修复，防止同类漏包再次发生。
+- **宿主区间收窄为 `>=0.2.2-rc.3 <0.3.0-0`**：`0.3.0-alpha.1` 已在 npm 发布但本仓库尚未适配，原区间 `<0.3.0` 会接受它并加载一个成员全部起不来的聚合包；`scripts/compatibility-tdd.mjs` 增加 `0.3.0-alpha.1` / `0.3.0-alpha.2` 拒绝断言。副作用：已升到 0.3.0 预发布的宿主会明确拒绝加载本聚合包，而不是半坏运行。
+- **统一版本**：十一个成员与聚合包统一升至 **2.3.1**，依赖逐项精确固定。
+
 ## 2.3.0（2026-11-30）
 
 - **适配 DSH 0.2.2-rc.5（及 0.2.3-alpha.3）**：全量十一个成员与聚合包保持顶层 `engines.dsh: ">=0.2.2-rc.3 <0.3.0"`；`packages/dsh-agent-teams-fish/compatibility.json` 推荐宿主升级为 `0.2.2-rc.5` 并补齐 `0.2.1-rc.3` 兼容项；同步更新 `scripts/compatibility-tdd.mjs` 校验 `0.2.2-rc.5` 与 `0.2.3-alpha.3`。

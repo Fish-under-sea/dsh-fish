@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-skill-lens-fish
 
-**2.3.0 · Skill Lens**
+**2.3.1 · Skill Lens**
 
 Browse and edit local skills with a shared-reference dependency graph.
 
@@ -13,10 +13,10 @@ Lists, inspects, edits, creates, imports and deletes skills; graphs dependencies
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-skill-lens-fish@2.3.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-skill-lens-fish@2.3.1
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
