@@ -5,13 +5,13 @@
  * 上这个浏览器」的显示偏好，本身不跟着任何配置文件走 —— 换机就复原不了。
  *
  * 这里给出唯一的通道：同一份偏好落成 `$DSH_HOME/dsh-settings-nav-order/state.json`。
- * 浏览器半边在保存时提交快照、启动时用文件回填 localStorage；dsh-git-sync 的白名单
- * 收录这条相对路径，于是「设置导航顺序」跟着配置仓跨机复原。
+ * 浏览器半边在保存时提交快照、启动时用文件回填 localStorage。这份文件落在 $DSH_HOME 下，
+ * 换机需要自行搬运（原先由已退役的 dsh-git-sync 采集，现已没有同步通道）。
  *
- * 为什么落盘放在本插件、而不是让 dsh-git-sync 直接去读别人的 localStorage：
- * 偏好归本插件管，同步插件只搬文件。反过来做会把两个插件的职责缠在一起。
+ * 为什么落盘放在本插件、而不是让别的插件去读 localStorage：
+ * 偏好归本插件管，宿主只负责把快照写进这一个固定文件。
  *
- * 设计约束（与 dsh-git-sync 宿主半边同一套）：
+ * 设计约束：
  *  - 零 npm 依赖，只用 node 内置模块（宿主不导出 Config schema，见 cordis 的
  *    `if (!runtime.Config) return config`）；
  *  - 只读写这一个固定路径，不接受调用方指定路径 —— 否则这就是一个任意写接口；
@@ -35,18 +35,18 @@ export const inject = ['webServer'];
 
 const API_PREFIX = '/dsh-settings-nav-order/api';
 
-/** 偏好文件相对 DSH home 的路径 —— dsh-git-sync 的白名单按这条相对路径收录。 */
+/** 偏好文件相对 DSH home 的路径。 */
 const STATE_DIR = 'dsh-settings-nav-order';
 const STATE_FILE = 'state.json';
 
 /** 请求体上限：一份顺序偏好只有几百字节，64 KB 已经宽到不可能误伤。 */
 const MAX_BODY_BYTES = 64 * 1024;
 
-/** 命令名长度上限：state.json 会被 dsh-git-sync 采集，名字长度必须有界。 */
+/** 命令名长度上限：state.json 会落盘，名字长度必须有界。 */
 export const MAX_COMMAND_NAME_LENGTH = 64;
 
-/** 出厂四条：旧配置没记全时补在末尾（与浏览器半边的 normalizeCommands 同一口径）。 */
-export const DEFAULT_COMMANDS = Object.freeze(['agent-teams', 'companion', 'acp', 'acp-cache']);
+/** 出厂三条：旧配置没记全时补在末尾（与浏览器半边的 normalizeCommands 同一口径）。 */
+export const DEFAULT_COMMANDS = Object.freeze(['agent-teams', 'acp', 'acp-cache']);
 
 /**
  * 会污染原型链、或让下游「按名字建普通对象」时出事的键，一律不收。
@@ -75,7 +75,7 @@ function normalizeCommandNames(input) {
   return names;
 }
 
-/** DSH home：与 @deepseek-ai/dsh-home-paths 的解析口径一致（同 dsh-git-sync）。 */
+/** DSH home：与 @deepseek-ai/dsh-home-paths 的解析口径一致。 */
 export function resolveHome() {
   const configured = process.env.DSH_HOME;
   if (configured && configured.trim()) return path.resolve(configured.trim());
@@ -90,13 +90,12 @@ export function statePath(home) {
 /**
  * 形状守卫 + 规范化：只接受 { enabled, order, hidden, commands } 这一种形状，其余字段丢弃。
  *
- * 写进文件的字段与顺序因此永远一致 —— 这份文件会被 dsh-git-sync 采集进配置仓，
- * 形状稳定，git 里的 diff 才稳定。
+ * 写进文件的字段与顺序因此永远一致 —— 形状稳定，diff 才稳定。
  *
  * `commands.order` 从 2.0.0 起不再按旧四条白名单裁剪：开始页命令菜单的全部行都要能
- * 落盘，否则换机复原（dsh-git-sync 只搬 state.json）会丢掉非出厂命令的顺序。安全边界
- * 仍然保留 —— 只收非空、长度有界的 string 名字，去重，丢掉原型污染键与坏值；出厂四条
- * 照旧补在末尾，这样只记了这四条的老配置行为不变。
+ * 落盘，否则换机复原会丢掉非出厂命令的顺序。安全边界
+ * 仍然保留 —— 只收非空、长度有界的 string 名字，去重，丢掉原型污染键与坏值；出厂三条
+ * 照旧补在末尾，这样只记了这三条的老配置行为不变。
  *
  * 返回 null 表示「不是一份可用的偏好」：调用方据此拒收，而不是把垃圾写进文件。
  * 口径与浏览器半边的 loadConfig 一致（`enabled` 只有显式的 false 才算停用，
@@ -147,12 +146,12 @@ export function readState(home) {
 /**
  * 原子写：先写同目录的临时文件，再改名顶上（不直接覆盖写）。
  *
- * 为什么必须原子：这份文件会被 dsh-git-sync 采集进配置仓，而宿主进程可能在写入
- * 途中被杀（升级、断电）。半截 JSON 会被原样提交上去，换机还原后浏览器读到坏数据。
+ * 为什么必须原子：宿主进程可能在写入
+ * 途中被杀（升级、断电）。半截 JSON 会让浏览器读到坏数据。
  * 改名是原子的 —— 最坏情况是保住上一版，不会留下半成品。
  *
  * 顺带处理 Windows 的只读目标：改名顶掉一个只读文件会 EPERM / EACCES，这时清掉
- * 只读位再来一次。dsh-git-sync 踩过同一个坑（`copyFileSync` 会把源文件的只读属性
+ * 只读位再来一次（历史上 dsh-git-sync 踩过同一个坑：`copyFileSync` 会把源文件的只读属性
  * 带到目标，于是「第一次成功、之后每次失败」）。
  */
 export function writeState(home, state) {
@@ -161,9 +160,7 @@ export function writeState(home, state) {
   // 临时名带 pid：**不需要**再区分并发请求 —— 本函数全程同步，Node 单线程下两个
   // 请求不可能在「写临时文件 → 改名」之间交错（实测：两个 POST 同时发起也各自
   // 完整走完，最终内容＝后写的那份）。带 pid 只是让崩溃残留一眼能看出是哪个进程
-  // 留下的；那种残留也无害：它不在 dsh-git-sync 的白名单里（白名单只收录
-  // state.json，是精确文件路径，不扫目录），所以既进不了配置仓、也不会被当成
-  // 同步差异。它只是本机一个小文件，且同一次运行的下一次写入会直接覆盖它。
+  // 留下的；那种残留也无害：它只是本机一个小文件，且同一次运行的下一次写入会直接覆盖它。
   const tmp = `${file}.tmp-${process.pid}`;
   const text = JSON.stringify(state);
   fs.writeFileSync(tmp, text, 'utf8');
@@ -249,7 +246,7 @@ export function apply(ctx) {
       kind: 'prefix',
       path: API_PREFIX,
       handler: async (req, res) => {
-        // 轻量同源护栏：拒绝跨站发起的请求（与 dsh-git-sync 同一套）。
+        // 轻量同源护栏：拒绝跨站发起的请求。
         if (String(req.headers?.['sec-fetch-site'] ?? '') === 'cross-site') {
           sendJson(res, 403, { ok: false, error: 'cross-site request refused' });
           return;

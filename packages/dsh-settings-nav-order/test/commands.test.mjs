@@ -4,8 +4,8 @@ import test from 'node:test';
 import { normalizeState } from '../lib/index.js';
 
 const code = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
-const order = ['agent-teams', 'companion', 'acp', 'acp-cache'];
-const names = ['help', 'acp', 'we-pet-pet', 'acp-cache', 'agent-teams', 'companion'];
+const order = ['agent-teams', 'acp', 'acp-cache'];
+const names = ['help', 'acp', 'we-pet-pet', 'acp-cache', 'agent-teams'];
 const sourceRows = () => names.map((name) => Object.freeze({ name, description: `${name} description`, section: 'commands', hint: 'hint' }));
 
 /** 走发布产物的 apply、配置通道和设置页；计时器由测试显式推进。 */
@@ -76,14 +76,14 @@ function find(tree, className) {
 }
 const req = { query: '', position: 'leading' };
 
-test('发布产物挂载后，四条命令有中文标题和图标；配置外的行按宿主顺序排在分区末尾', async () => {
+test('发布产物挂载后，三条命令有中文标题和图标；配置外的行按宿主顺序排在分区末尾', async () => {
   const originalRows = sourceRows();
   const { ui, icons } = load({ rows: originalRows });
   const result = await ui.candidates({ sessionId: 'sample' }, req);
   assert.deepEqual(result.map((row) => row.name),
-    ['agent-teams', 'companion', 'acp', 'acp-cache', 'help', 'we-pet-pet'],
+    ['agent-teams', 'acp', 'acp-cache', 'help', 'we-pet-pet'],
     '默认顺序只覆盖出厂四条，其余行保持宿主相对顺序追加在末尾');
-  assert.deepEqual(result.filter((row) => order.includes(row.name)).map((row) => row.label), ['智能体团队', '视觉伴侣', '上下文压缩', '缓存统计']);
+  assert.deepEqual(result.filter((row) => order.includes(row.name)).map((row) => row.label), ['智能体团队', '上下文压缩', '缓存统计']);
   assert.equal(result[0].icon, icons.IconUsersOutlineRegular);
   assert.equal(result.find((row) => row.name === 'acp').description, '查看 bili 上下文压缩状态');
   assert.equal(result.find((row) => row.name === 'acp-cache').description, '查看提示词缓存统计（与 acp_cache 工具报告一致）');
@@ -121,7 +121,7 @@ test('已由宿主提供图标的候选保持原样，语言切换在下一次�
 
 test('保存的命令顺序即时生效，停用命令管理后恢复宿主候选', async () => {
   const fixture = load();
-  const commands = { enabled: true, order: ['acp-cache', 'acp', 'companion', 'agent-teams'] };
+  const commands = { enabled: true, order: ['acp-cache', 'acp', 'agent-teams'] };
   fixture.module.saveConfig({ enabled: false, order: [{ name: '模型', index: 0 }], hidden: [], commands });
   assert.deepEqual(fixture.module.loadConfig().commands, commands);
   const result = await fixture.ui.candidates({}, req);
@@ -132,24 +132,24 @@ test('保存的命令顺序即时生效，停用命令管理后恢复宿主候�
   assert.ok(disabled.every((row) => row.icon === undefined));
 });
 
-test('设置页提供四项顺序编辑，保存与恢复默认不覆盖设置导航偏好', () => {
+test('设置页提供三项顺序编辑，保存与恢复默认不覆盖设置导航偏好', () => {
   const fixture = load();
   const nav = { enabled: false, order: [{ name: '模型', index: 0 }], hidden: [{ name: '账户', index: 0 }] };
   fixture.module.saveConfig(nav);
   let tree = fixture.render();
   assert.ok(flatten(tree).includes('斜杠菜单顺序'));
   const down = find(tree, 'sno-command-down');
-  assert.equal(down.length, 4);
+  assert.equal(down.length, 3);
   down[0].props.onClick();
   tree = fixture.render();
   find(tree, 'sno-command-save')[0].props.onClick();
-  assert.deepEqual(fixture.module.loadConfig(), { ...nav, commands: { enabled: true, order: ['companion', 'agent-teams', 'acp', 'acp-cache'] } });
+  assert.deepEqual(fixture.module.loadConfig(), { ...nav, commands: { enabled: true, order: ['acp', 'agent-teams', 'acp-cache'] } });
   find(fixture.render(), 'sno-command-reset')[0].props.onClick();
   assert.deepEqual(fixture.module.loadConfig(), { ...nav, commands: { enabled: true, order } });
 });
 
 test('命令配置经宿主文件存取、浏览器重载和远端恢复后保留', async () => {
-  const commands = { enabled: true, order: ['acp-cache', 'agent-teams', 'companion', 'acp'] };
+  const commands = { enabled: true, order: ['acp-cache', 'agent-teams', 'acp'] };
   const saved = { enabled: true, order: [{ name: '模型', index: 0 }], hidden: [], commands };
   assert.deepEqual(normalizeState(saved), saved, '宿主不能过滤掉命令配置');
   const first = load();
@@ -170,7 +170,7 @@ test('命令配置经宿主文件存取、浏览器重载和远端恢复后保�
   assert.deepEqual(result.filter((row) => order.includes(row.name)).map((row) => row.name), commands.order);
 });
 
-test('命令配置去重、保留未知命令名并补齐出厂四条，旧版导航偏好仍保持原形状', () => {
+test('命令配置去重、保留未知命令名并补齐出厂三条，旧版导航偏好仍保持原形状', () => {
   const fixture = load();
   const old = { enabled: false, order: [{ name: '模型', index: 0 }], hidden: [] };
   fixture.module.saveConfig(old);
@@ -181,7 +181,7 @@ test('命令配置去重、保留未知命令名并补齐出厂四条，旧版�
   // 客户端不再按固定白名单裁剪：'removed' 是「这次宿主没返回的名字」，插件重新装上
   // 时用户给它的位置还要用，所以保留在配置里（应用顺序时匹配不到行＝忽略）。
   assert.deepEqual(fixture.module.loadConfig().commands, {
-    enabled: false, order: ['acp', 'removed', 'agent-teams', 'companion', 'acp-cache'],
+    enabled: false, order: ['acp', 'removed', 'agent-teams', 'acp-cache'],
   });
   // 宿主半边（2.0.0 起）与客户端同一口径：任意命令名保留、去重、补齐出厂四条。
   assert.deepEqual(normalizeState(saved).commands, fixture.module.loadConfig().commands);
@@ -236,7 +236,6 @@ const MENU = [
   { name: 'git', label: 'Git', section: 'tools' },
   { name: 'browser', label: '浏览器', section: 'tools' },
   { name: 'agent-teams', label: '智能体团队', section: 'plugins' },
-  { name: 'companion', label: '视觉伴侣', section: 'plugins' },
   { name: 'acp', label: '上下文压缩', section: 'plugins' },
   { name: 'acp-cache', label: '缓存统计', section: 'plugins' },
 ];
@@ -259,7 +258,7 @@ function saveCommandOrder(fixture, commandOrder) {
  * 所以用它验证合并保护。
  */
 function legacyState(config) {
-  const defaults = ['agent-teams', 'companion', 'acp', 'acp-cache'];
+  const defaults = ['agent-teams', 'acp', 'acp-cache'];
   const input = Array.isArray(config?.commands?.order) ? config.commands.order : [];
   const state = {
     enabled: config?.enabled !== false,
@@ -277,7 +276,7 @@ function legacyState(config) {
 
 test('任意行都能按保存顺序重排，且不跨分区标题', async () => {
   const fixture = load({ rows: menuRows() });
-  const saved = ['terminal', 'review', 'file', 'browser', 'git', 'acp-cache', 'companion', 'agent-teams', 'acp'];
+  const saved = ['terminal', 'review', 'file', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   saveCommandOrder(fixture, saved);
   assert.deepEqual((await fixture.ui.candidates({}, req)).map((row) => row.name), saved);
 });
@@ -301,13 +300,13 @@ test('配置里没有的新行保持原相对顺序、追加在所属分区末�
   assert.deepEqual((await fixture.ui.candidates({}, req)).map((row) => row.name), [
     'terminal', 'file', 'review',
     'browser', 'git',
-    'agent-teams', 'companion', 'acp', 'acp-cache',
+    'agent-teams', 'acp', 'acp-cache',
   ]);
 });
 
 test('搜索态保持宿主原顺序，配置里的顺序不参与排序', async () => {
   const fixture = load({ rows: menuRows() });
-  saveCommandOrder(fixture, ['acp', 'file', 'git', 'browser', 'terminal', 'review', 'agent-teams', 'companion', 'acp-cache']);
+  saveCommandOrder(fixture, ['acp', 'file', 'git', 'browser', 'terminal', 'review', 'agent-teams', 'acp-cache']);
   const searched = await fixture.ui.candidates({}, { query: 'g' });
   assert.deepEqual(searched.map((row) => row.name), menuNames(), '搜索时保留宿主相关性排序');
   assert.equal(searched.find((row) => row.name === 'acp').label, '上下文压缩', '搜索态仍然补展示装饰');
@@ -315,7 +314,7 @@ test('搜索态保持宿主原顺序，配置里的顺序不参与排序', async
   assert.deepEqual((await fixture.ui.candidates({})).map((row) => row.name), [
     'file', 'terminal', 'review',
     'git', 'browser',
-    'acp', 'agent-teams', 'companion', 'acp-cache',
+    'acp', 'agent-teams', 'acp-cache',
   ]);
 });
 
@@ -323,19 +322,19 @@ test('搜索结果的子集不会被当成「全部命令」缓存下来', async
   const fixture = load({ rows: [MENU[0], MENU[3]] });
   await fixture.ui.candidates({}, { query: 'fi' });
   const rows = fixture.module.commandEditorRows(fixture.module.normalizeCommands().order);
-  assert.deepEqual(rows.map((row) => row.name), order, '面板里只有已保存的四条，不拿搜索结果冒充全部命令');
+  assert.deepEqual(rows.map((row) => row.name), order, '面板里只有已保存的三条，不拿搜索结果冒充全部命令');
 });
 
 test('保存的全量顺序经 localStorage 重载后仍然生效（重启恢复）', async () => {
   const first = load({ rows: menuRows() });
-  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'companion', 'acp'];
+  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   saveCommandOrder(first, saved);
   const second = load({ rows: menuRows(), store: first.store });
   assert.deepEqual((await second.ui.candidates({}, req)).map((row) => row.name), saved);
 });
 
-test('旧版宿主回包只含出厂四条时，启动对账不会截断本地其余行的顺序', async () => {
-  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'companion', 'acp'];
+test('旧版宿主回包只含出厂三条时，启动对账不会截断本地其余行的顺序', async () => {
+  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   const first = load({ rows: menuRows() });
   saveCommandOrder(first, saved);
   let hostState = null;
@@ -348,7 +347,7 @@ test('旧版宿主回包只含出厂四条时，启动对账不会截断本地�
     return { ok: true, json: async () => ({ ok: true, state: hostState }) };
   };
   assert.equal(await first.module.pushState(), true);
-  assert.equal(hostState.commands.order.length, order.length, '前置条件：旧宿主只存得下旧四条');
+  assert.equal(hostState.commands.order.length, order.length, '前置条件：旧宿主只存得下出厂三条');
 
   // 同一台机器重启：本地没动过，宿主回的是被裁剪过的那份 —— 不能照着它截断本地。
   const second = load({ rows: menuRows(), store: first.store });
@@ -363,8 +362,8 @@ test('旧版宿主回包只含出厂四条时，启动对账不会截断本地�
   assert.deepEqual((await second.ui.candidates({}, req)).map((row) => row.name), saved);
 });
 
-test('另一台机器改了旧四条的次序：合并只调整这四条，其余行留在原位', async () => {
-  const local = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'companion', 'acp'];
+test('另一台机器改了出厂三条的次序：合并只调整这三条，其余行留在原位', async () => {
+  const local = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   const fixture = load({ rows: menuRows() });
   saveCommandOrder(fixture, local);
   fixture.store.set(fixture.module.SYNCED_KEY, fixture.store.get(fixture.module.STORE_KEY));
@@ -372,13 +371,13 @@ test('另一台机器改了旧四条的次序：合并只调整这四条，其�
     enabled: true,
     order: [],
     hidden: [],
-    commands: { enabled: true, order: ['agent-teams', 'companion', 'acp', 'acp-cache'] },
+    commands: { enabled: true, order: ['agent-teams', 'acp', 'acp-cache'] },
   };
   fixture.window.fetch = async () => ({ ok: true, json: async () => ({ ok: true, state: remote }) });
   assert.equal(await fixture.module.reconcile(fixture.document), true, '远端调整了旧四条，应合并采用');
   assert.deepEqual(fixture.module.loadConfig().commands.order, [
     'terminal', 'file', 'review', 'browser', 'git',
-    'agent-teams', 'companion', 'acp', 'acp-cache',
+    'agent-teams', 'acp', 'acp-cache',
   ]);
 });
 
@@ -394,7 +393,7 @@ test('旧版宿主文件没有 commands 字段时，本地命令偏好不被清�
 });
 
 test('换机复原：宿主文件带回来的全量顺序原样写回本地并立即生效', async () => {
-  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'companion', 'acp'];
+  const saved = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   // 2.0.0 起宿主半边不再裁剪：另一台机器保存后，state.json 里就是这份全量顺序。
   const hostState = normalizeState({
     enabled: true, order: [], hidden: [], commands: { enabled: true, order: saved },
@@ -409,7 +408,7 @@ test('换机复原：宿主文件带回来的全量顺序原样写回本地并�
 });
 
 test('宿主半边与客户端同一口径：全量命令顺序经 normalizeState 逐字往返', () => {
-  const full = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'companion', 'acp'];
+  const full = ['terminal', 'file', 'review', 'browser', 'git', 'acp-cache', 'agent-teams', 'acp'];
   const state = {
     enabled: false,
     order: [{ name: '模型', index: 0 }],
@@ -431,7 +430,7 @@ test('命令行列缓存跨会话保留：没打开命令菜单也能列出全�
   const second = load({ rows: menuRows(), store: first.store });
   const rows = second.module.commandEditorRows(second.module.normalizeCommands().order);
   assert.deepEqual(rows.map((row) => row.name),
-    ['file', 'review', 'terminal', 'git', 'browser', 'agent-teams', 'companion', 'acp', 'acp-cache']);
+    ['file', 'review', 'terminal', 'git', 'browser', 'agent-teams', 'acp', 'acp-cache']);
   assert.equal(rows[0].label, '文件', '面板沿用宿主标题，认不出中文名时退回 name');
 });
 
@@ -470,7 +469,7 @@ test('设置页列出捕获到的全部命令：分区内可调序，保存后�
   tree = fixture.render();
   assert.ok(flatten(tree).join(' ').includes('未保存'));
   find(tree, 'sno-command-save')[0].props.onClick();
-  const saved = ['review', 'file', 'terminal', 'git', 'browser', 'agent-teams', 'companion', 'acp', 'acp-cache'];
+  const saved = ['review', 'file', 'terminal', 'git', 'browser', 'agent-teams', 'acp', 'acp-cache'];
   assert.deepEqual(fixture.module.loadConfig().commands.order, saved);
   assert.deepEqual((await fixture.ui.candidates({}, req)).map((row) => row.name), saved);
 });

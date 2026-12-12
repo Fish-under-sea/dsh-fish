@@ -13,14 +13,14 @@
  *   3. 开始页命令菜单 —— 包装 `commandUi.candidates`，按用户保存的顺序重排候选行。
  *      识别一律用宿主给的 `name`（标签会随语言变，不能当标识），重排只在同一个
  *      `section` 里进行（不跨分区标题），搜索态（query 非空）让位给宿主的相关性排序。
- *      只有出厂那四条命令额外补中文标题/图标（见 COMMAND_FACES），其余行原样保留。
+ *      只有出厂那三条命令额外补中文标题/图标（见 COMMAND_FACES），其余行原样保留。
  *
  * 数据放两处，各有各的职责：
  *   - **工作副本**是浏览器 localStorage（键 dsh-settings-nav-order/v1，加 hidden
  *     字段时沿用同一个键，老数据照读）——它决定当次渲染，读写都不经网络；
  *   - **镜像**落在宿主的 $DSH_HOME/dsh-settings-nav-order/state.json（宿主半边
  *     lib/index.js 的通道）：保存时把快照推上去，启动时按 reconcile 的规则回填。
- *     dsh-git-sync 的白名单收录那个文件，所以换成另一台机器也能复原。
+ *     那个文件落在 $DSH_HOME 下；换机需要自行搬运（原先由已退役的 dsh-git-sync 采集）。
  * localStorage 里另有第二个键记着「上一次与宿主对齐过的那份原文」，用来区分
  * 「本地没动过」与「本地有还没推上去的改动」。第三个键是**派生缓存**：最近见到的
  * 命令行（名字/标题/分区），只用来让设置页列出全部命令，随时可以由宿主候选重建，
@@ -73,15 +73,14 @@ window.__ModuleLoader__.load({
 		/**
 		 * 开始页命令菜单的出厂顺序，也是旧版配置的默认值。
 		 *
-		 * 从 2.0.0 起，顺序不再只认这四条：任何候选行都能被保存、重排（识别用宿主给的
-		 * `name`）。这四条仍有两个作用：① 旧配置缺字段时的默认顺序；② 下面
-		 * COMMAND_FACES 的展示装饰（中文标题 / 图标 / 说明）只覆盖这四条，其余行沿用
+		 * 从 2.0.0 起，顺序不再只认这三条：任何候选行都能被保存、重排（识别用宿主给的
+		 * `name`）。这三条仍有两个作用：① 旧配置缺字段时的默认顺序；② 下面
+		 * COMMAND_FACES 的展示装饰（中文标题 / 图标 / 说明）只覆盖这三条，其余行沿用
 		 * 宿主给的样子。
 		 */
-		const COMMAND_ORDER = ['agent-teams', 'companion', 'acp', 'acp-cache'];
+		const COMMAND_ORDER = ['agent-teams', 'acp', 'acp-cache'];
 		const COMMAND_FACES = {
 			'agent-teams': { zh: '智能体团队', en: 'Agent Teams', icon: 'IconUsersOutlineRegular' },
-			companion: { zh: '视觉伴侣', en: 'Visual Companion', icon: 'IconPanelLeftOutlineRegular' },
 			acp: { zh: '上下文压缩', en: 'Context Compression', icon: 'IconCompactOutlineRegular',
 				descriptionZh: '查看 bili 上下文压缩状态', descriptionEn: 'Show bili context-compression status' },
 			'acp-cache': { zh: '缓存统计', en: 'Cache Statistics', icon: 'IconDataOutlineRegular',
@@ -107,8 +106,8 @@ window.__ModuleLoader__.load({
 		let commandRowsCache = readCommandRows();
 
 		/**
-		 * 命令偏好规范化：保留任意命令名（不再只认固定的四条），去重后把出厂的四条补在
-		 * 末尾。补默认项是给旧配置用的：它们只记了这四条，不补就会在面板里丢掉。
+		 * 命令偏好规范化：保留任意命令名（不再只认固定的三条），去重后把出厂的三条补在
+		 * 末尾。补默认项是给旧配置用的：它们只记了这三条，不补就会在面板里丢掉。
 		 *
 		 * 配置里有、这次宿主没返回的名字**不删**：插件停用/卸载后命令会消失，重新装上
 		 * 时用户保存的位置还在（应用顺序时自然匹配不到，等于忽略）。
@@ -132,7 +131,7 @@ window.__ModuleLoader__.load({
 			return typeof section === 'string' ? section : String(section);
 		}
 
-		/** 命令行的显示标题：出厂四条用配置里的中文名，其余沿用宿主给的标题。 */
+		/** 命令行的显示标题：出厂三条用配置里的中文名，其余沿用宿主给的标题。 */
 		function commandLabel(name, fallback) {
 			const face = COMMAND_FACES[name];
 			return (face && face.zh) || (typeof fallback === 'string' && fallback ? fallback : name);
@@ -318,7 +317,7 @@ window.__ModuleLoader__.load({
 		 *
 		 * 规则：远端调整的是**两边都认识**的命令之间的相对次序（把它们填回本地的原
 		 * 位置），远端认识、本地没有的名字追加在末尾；本地多出来的行留在原位置。
-		 * 这样同一台机器重启时合并结果是「原样」，另一台机器改了旧四条的次序也能生效。
+		 * 这样同一台机器重启时合并结果是「原样」，另一台机器改了出厂三条的次序也能生效。
 		 * @param localOrder - 本地配置里的命令名
 		 * @param remoteOrder - 宿主快照里的命令名
 		 */
@@ -450,11 +449,11 @@ window.__ModuleLoader__.load({
 		 * 保存后宿主文件的三种回执文案。
 		 *
 		 * 为什么要有这个：推送是异步的，失败时如果什么都不显示，用户会以为「我保存了，
-		 * 所以仓库里也有了」—— 那正是 dsh-git-sync 修过的「静默空操作被报成成功」。
+		 * 所以文件里也有了」—— 那正是已退役的 dsh-git-sync 修过的「静默空操作被报成成功」。
 		 * 三档如实对应三种真实状态：正在写、写进去了、没写进去（本地已生效）。
 		 */
 		const SYNC_PENDING = '宿主文件：正在写入…';
-		const SYNC_DONE = '宿主文件：已同步 —— Git 同步会带上这份偏好，换机可复原。';
+		const SYNC_DONE = '宿主文件：已写入 —— 本机偏好已落盘。';
 		const SYNC_FAILED = '宿主文件：未同步 —— 本地已生效；宿主通道恢复后，下次打开设置页会自动重推。';
 
 		/** 把配置里的一段 { name, index } 列表洗干净；坏形状一律丢成空数组。 */
@@ -555,7 +554,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * 把当前配置推给宿主（宿主落盘 → dsh-git-sync 采集 → 进配置仓）。
+		 * 把当前配置推给宿主（宿主落盘到 $DSH_HOME/dsh-settings-nav-order/state.json）。
 		 *
 		 * 失败静默：宿主不可达（还没重启、进程刚起来、路由缺失）时本地偏好照常生效，
 		 * 并且**不记指纹** —— 下次启动对账会判定「本地有未同步改动」，自动重推一次。
@@ -613,7 +612,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * 启动对账：宿主的偏好文件是跨机复原的来源，但不能盖掉本地还没推上去的改动。
+		 * 启动对账：宿主的偏好文件是本机落盘副本，但不能盖掉本地还没推上去的改动。
 		 * 四条规则逐条对应一次真实场景 ——
 		 *
 		 *   1. 宿主没有快照（第一次同步、新机器、文件被清掉）→ 本地就是唯一来源，推上去。
@@ -1058,7 +1057,7 @@ window.__ModuleLoader__.load({
 				saveConfig(next);
 				applyToNav(document);
 				setDirty(!draftMatches(draft, next));
-				// 落盘之后顺手推给宿主：dsh-git-sync 采集的是那个文件，不是 localStorage。
+				// 落盘之后顺手推给宿主：宿主文件才是落盘目标，localStorage 只是本机缓存。
 				syncToHost();
 			};
 
@@ -1069,7 +1068,7 @@ window.__ModuleLoader__.load({
 				setConfig(next);
 				setCommandDraft(normalized);
 				// 命令顺序由包装层在每次取候选时读取，所以下一次渲染命令菜单就会生效；
-				// 顺手把快照推给宿主：dsh-git-sync 采集的是那个文件，不是 localStorage。
+				// 顺手把快照推给宿主：宿主文件才是落盘目标，localStorage 只是本机缓存。
 				syncToHost();
 			};
 			/** 面板上的命令行：按分区分组、按保存顺序；捕获过候选就包含全部命令。 */
@@ -1145,7 +1144,7 @@ window.__ModuleLoader__.load({
 				h(
 					'div',
 					{ className: 'sno-note' },
-					'按住每行左边的 ⋮⋮ 拖动就能排序（也可以点 ↑ / ↓）；不想看到某一项，点「隐藏」把它从左侧菜单收起来——插件本身照常工作，随时点「显示」找回来。保存后立即生效，不动任何插件的代码，插件更新也不会丢。偏好同时落在浏览器（localStorage，当场生效）与宿主文件（$DSH_HOME/dsh-settings-nav-order/state.json，供 Git 同步跨机复原）：换机装好本插件、把配置仓还原到本机之后，打开设置页即自动恢复，不必手工重排。',
+					'按住每行左边的 ⋮⋮ 拖动就能排序（也可以点 ↑ / ↓）；不想看到某一项，点「隐藏」把它从左侧菜单收起来——插件本身照常工作，随时点「显示」找回来。保存后立即生效，不动任何插件的代码，插件更新也不会丢。偏好同时落在浏览器（localStorage，当场生效）与宿主文件（$DSH_HOME/dsh-settings-nav-order/state.json）：换机时把该文件搬到新机器的同一路径，打开设置页即自动恢复，不必手工重排。',
 				),
 				h(
 					'label',

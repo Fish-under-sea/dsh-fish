@@ -1,7 +1,7 @@
 {
   "name": "@fish-under-sea/dsh-fish",
-  "version": "2.3.1",
-  "description": "Fish DSH 插件聚合包：十一个本仓库成员（含思考强度与 AgentTeams）统一 2.3.1，适配 DSH 0.2.2-rc.5（及 0.2.3-alpha.3；不兼容 0.3.0 预发布），依赖逐项精确固定；破甲不内置，需单独安装。",
+  "version": "3.0.0",
+  "description": "Fish DSH 插件聚合包：六个本仓库成员（含 AgentTeams）统一 3.0.0，适配 DSH 0.2.2-rc.5（及 0.2.3-alpha.3；不兼容 0.3.0 预发布），依赖逐项精确固定；破甲不内置，需单独安装。",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -23,22 +23,19 @@
     "access": "public"
   },
   "dependencies": {
-    "@fish-under-sea/dsh-approval-guide": "2.3.1",
-    "@fish-under-sea/dsh-client-ui-task-board-fish": "2.3.1",
-    "@fish-under-sea/dsh-git-sync": "2.3.1",
-    "@fish-under-sea/dsh-session-archive-fish": "2.3.1",
-    "@fish-under-sea/dsh-settings-nav-order": "2.3.1",
-    "@fish-under-sea/dsh-skill-lens-fish": "2.3.1",
-    "@fish-under-sea/dsh-ssh-fish": "2.3.1",
-    "@fish-under-sea/dsh-usage-fish": "2.3.1",
-    "@fish-under-sea/dsh-visual-companion": "2.3.1",
-    "@fish-under-sea/dsh-agent-teams-fish": "2.3.1",
-    "@fish-under-sea/dsh-better-reasoning-effort-fish": "2.3.1"
+    "@fish-under-sea/dsh-approval-guide": "3.0.0",
+    "@fish-under-sea/dsh-session-archive-fish": "3.0.0",
+    "@fish-under-sea/dsh-settings-nav-order": "3.0.0",
+    "@fish-under-sea/dsh-ssh-fish": "3.0.0",
+    "@fish-under-sea/dsh-usage-fish": "3.0.0",
+    "@fish-under-sea/dsh-agent-teams-fish": "3.0.0"
   },
   "devDependencies": {
     "lightningcss": "^1.32.0",
     "tsdown": "0.22.2",
-    "typescript": "~5.7.2"
+    "typescript": "~5.7.2",
+    "semver": "^7.8.5",
+    "yaml": "^2.9.0"
   },
   "engines": {
     "node": ">=24.9",
@@ -50,7 +47,6 @@
     "dsh-plugin",
     "bundle",
     "agent-teams",
-    "visual-companion",
     "fish"
   ],
   "dsh": {

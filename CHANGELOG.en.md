@@ -4,6 +4,15 @@
 
 ---
 
+## 3.0.0 (2026-12-12)
+
+- **Five plugins retired**: `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` were deleted from this repository and are no longer mounted by the bundle; all five are deprecated on npm and remain installable standalone (their `engines.dsh` stays on the 0.2.2 line). 2.3.1 is the last aggregate release that shipped them.
+- **The bundle converges on six members**: Approval Guide, Settings Navigation, SSH Operations, Usage Monitor, Session Archive and AgentTeams. `cordis.patch.yml` insert rows go 11 → 6 (the two official team `disabled` overrides stay), and root dependencies, the lockfile and the release contract test converge with them ("eleven" → "six").
+- **Settings Navigation follow-up**: the retired `companion` (Visual Companion) command left the factory defaults and decorations; `state.json` is still written, but the cross-machine channel (previously owned by `dsh-git-sync`) is gone, so comments and copy now describe reality. All 26 tests in that package pass.
+- **Security side effect**: two open Issue #1 items disappear with the retirement (Skill Lens origin checks, Git Sync secret scan on pull); the SSH host-key verification gap remains and gets its own issue.
+- **Root dev dependencies completed**: `scripts/compatibility-tdd.mjs` needs `semver` and `scripts/release-contract.test.mjs` needs `yaml`; both previously relied on workspace hoisting and are now declared as root devDependencies, and the contract test resolves `yaml` from the repository root instead of the deleted skill-lens package.
+- **Version**: all six members and the aggregate are bumped to **3.0.0** with exact dependency pins.
+
 ## 2.3.1 (2026-12-12)
 
 - **Issue #3 fixed (four member tarballs shipped without `lib/`)**: `scripts/pack-tarball.mjs` expanded `files` with single-segment wildcards only, so `lib/**/*.js` silently expanded to nothing (`dirname` produced the non-existent `lib/**`), and the 2.3.0 tarballs of `dsh-client-ui-task-board-fish`, `dsh-ssh-fish`, `dsh-usage-fish` and `dsh-session-archive-fish` contained no `lib/` at all — the Host failed to load them. Multi-segment globs are now supported (`**` matches zero or more segments), the expansion lives in `scripts/lib/pack-files.mjs` shared by the packer and the contract test, and trailing-slash entries (`lib/`) normalize to the same keys.

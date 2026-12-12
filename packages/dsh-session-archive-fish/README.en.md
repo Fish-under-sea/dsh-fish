@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-session-archive-fish
 
-**2.3.1 · Session Archive**
+**3.0.0 · Session Archive**
 
 Search, batch-archive and clean up old sessions.
 
@@ -13,10 +13,10 @@ Central session inventory and filtering, batch archive/unarchive, guarded cascad
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-session-archive-fish@2.3.1
+dsh plugin --profile <profile> add @fish-under-sea/dsh-session-archive-fish@3.0.0
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@3.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 

@@ -4,6 +4,15 @@
 
 ---
 
+## 3.0.0（2026-12-12）
+
+- **退役 5 个插件**：`dsh-better-reasoning-effort-fish`（Issue #2）、`dsh-client-ui-task-board-fish`、`dsh-skill-lens-fish`、`dsh-visual-companion`、`dsh-git-sync` 的源码已从本仓库删除，聚合包不再挂载；这 5 个包在 npm 上标记 deprecated，仍可单独安装（`engines.dsh` 为 0.2.2 线）。2.3.1 是最后一个包含它们的聚合版本。
+- **聚合收敛为 6 个成员**：审批说明、设置导航排序、SSH 运维、用量统计、会话归档、团队协作。`cordis.patch.yml` 的 insert 行 11 → 6（两行官方团队 `disabled` 覆盖保留），根依赖、lockfile 与发布契约测试同步收敛（成员断言 "eleven" → "six"）。
+- **设置导航排序连带清理**：出厂命令与展示装饰去掉已退役的 `companion`（视觉伴侣）；`state.json` 仍落盘，但跨机通道（原由 `dsh-git-sync` 采集）已消失，注释与文案改为如实描述。该包 26 项测试全绿。
+- **安全收益**：Issue #1 的「技能中心接口无来源校验」与「Git 同步 `pull` 不跑密钥体检」两项随包退役消失；SSH 主机密钥校验缺口仍在，另开 issue 处理。
+- **根开发依赖补齐**：`scripts/compatibility-tdd.mjs` 需要 `semver`、`scripts/release-contract.test.mjs` 需要 `yaml`，此前靠工作区提升才能解析；现声明为根 devDependencies，契约测试的 `yaml` 解析基点从已删除的 skill-lens 改为仓库根。
+- **版本**：六个成员与聚合包统一升至 **3.0.0**，依赖逐项精确固定。
+
 ## 2.3.1（2026-12-12）
 
 - **修复 Issue #3（四个子包 tarball 缺 `lib/`）**：`scripts/pack-tarball.mjs` 的 `files` 展开此前只支持单段通配，`lib/**/*.js` 会因 `dirname` 得到不存在的 `lib/**` 而静默返回空列表，导致 `dsh-client-ui-task-board-fish`、`dsh-ssh-fish`、`dsh-usage-fish`、`dsh-session-archive-fish` 四个 2.3.0 tarball 完全不含 `lib/`，宿主加载即失败。现支持多段通配（`**` 匹配零或多段），展开逻辑抽到 `scripts/lib/pack-files.mjs` 供打包脚本与契约测试共用；`files` 的尾斜杠写法（`lib/`）规范化为同一批键。

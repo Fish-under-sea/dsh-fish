@@ -1,11 +1,9 @@
-# Fish 2.1.0 mounts eleven separately addressable packages.
+# Fish 3.0.0 mounts six separately addressable packages.
 # Full package names are required by the client scanner.
 # Keep stable row ids to preserve existing profile overrides.
 - insert:
     - id: approval-guide
       name: '@fish-under-sea/dsh-approval-guide'
-    - id: dsh-git-sync
-      name: '@fish-under-sea/dsh-git-sync'
     - id: settings-nav-order
       name: '@fish-under-sea/dsh-settings-nav-order'
     - id: agent-teams
@@ -13,14 +11,6 @@
       config:
         stateDir: .agent-teams
         memberProvider: spawn
-    - id: dsh-better-reasoning-effort-fish
-      name: '@fish-under-sea/dsh-better-reasoning-effort-fish'
-    - id: visual-companion
-      name: '@fish-under-sea/dsh-visual-companion'
-    - id: skill-lens
-      name: '@fish-under-sea/dsh-skill-lens-fish'
-    - id: ui-task-board
-      name: '@fish-under-sea/dsh-client-ui-task-board-fish'
     - id: ssh
       name: '@fish-under-sea/dsh-ssh-fish'
     - id: usage

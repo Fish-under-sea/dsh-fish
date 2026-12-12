@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-settings-nav-order
 
-**2.3.1 · Settings Navigation and Command Menu Order**
+**3.0.0 · Settings Navigation and Command Menu Order**
 
 Reorders settings navigation and the slash-command menu.
 
@@ -15,19 +15,18 @@ Four extension commands come with icons, localized titles and a default order. E
 | Default order | English title | Command |
 | --- | --- | --- |
 | 1 | Agent Teams | `agent-teams` |
-| 2 | Visual Companion | `companion` |
-| 3 | Context Compression | `acp` |
-| 4 | Cache Statistics | `acp-cache` |
+| 2 | Context Compression | `acp` |
+| 3 | Cache Statistics | `acp-cache` |
 
 The `acp` and `acp-cache` descriptions also follow the Chinese or English interface locale. Original command names, arguments and execution remain intact. Entries that already have Host-provided icons retain their existing presentation.
 
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@2.3.1
+dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@3.0.0
 ```
 
-Also included in `@fish-under-sea/dsh-fish@2.3.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@3.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
