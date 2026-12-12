@@ -41,16 +41,6 @@ dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.1.0
 
 安装后重启 DSH。桌面版无 CLI 时在插件管理器添加同名包。需要 Node `>=24.9`；宿主推荐 `0.2.2-rc.5`（兼容 `>=0.2.2-rc.3 <0.3.0-0`，不兼容 `0.3.0` 预发布）。各成员的宿主声明分别生效。
 
-### 可选：单独安装破甲
-
-破甲 `@fish-under-sea/dsh-purge-fish` **不在聚合内**，需要时单独安装。它给所有模型注入可替换的清洗提示词，可按模型分别配置，并带红队演练台与一键回滚：
-
-```sh
-dsh plugin --profile <profile> add https://github.com/Fish-under-sea/dsh-purge/archive/refs/heads/master.tar.gz
-```
-
-单装时由它自己的 `cordis.patch.yml` 完成宿主提示改写；聚合不再代做这些改写。行 id `dsh-purge` 与数据目录 `$DSH_HOME/redteam` 不变。
-
 ## 📖 本次更新与迁移说明
 
 ### 3.1.0 更新要点
@@ -67,7 +57,7 @@ dsh plugin --profile <profile> add https://github.com/Fish-under-sea/dsh-purge/a
 
 - 先安全备份 `$DSH_HOME`、profile 清单和补丁；本地 link 插件源码需另外备份。
 - **历史退役插件**：`dsh-ssh-fish` 在 **3.1.0** 退役（**3.0.1** 为最后一个包含它的聚合版本）；`dsh-better-reasoning-effort-fish`（Issue #2）、`dsh-client-ui-task-board-fish`、`dsh-skill-lens-fish`、`dsh-visual-companion`、`dsh-git-sync` 已在 **3.0.1** 退役（**2.3.1** 为最后一个包含它们的聚合版本）。上述包源码均已从本仓库移除并在 npm 标记 deprecated，需要时仍可固定旧版本单独安装。
-- **Git 图谱与破甲不内置**：Git 图谱按需单装 `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2`（切勿与聚合同时挂载）；破甲由独立包管理。
+- **Git 图谱不内置**：Git 图谱按需单装 `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2`（切勿与聚合同时挂载）。
 - **旧版弃用**：`<2.3.1` 版本与已撤回的 `3.0.0` 已在 npm 标记 deprecated，请安装 `@fish-under-sea/dsh-fish@3.1.0`；更新聚合不会自动清理 profile 中的旧独立包或覆盖行。
 - **profile 残留行**：从旧版升级后请检查并移除 profile `cordis.patch.yml` 中的 `visual-companion`、`ui-task-board` 等已退役插件覆盖行；`$DSH_HOME/task-board/`、`$DSH_HOME/dsh-git-sync/`、`$DSH_HOME/dsh-ssh.json` 等旧数据保留不删。
 - **共存与数据**：切勿同时启用同功能的上游 `dsh-web-all` 行；配置与业务数据保留在 `$DSH_HOME` 或工作区中（会话物理删除不可撤回；调度与团队执行消耗真实模型额度）。
@@ -92,6 +82,5 @@ Fish 原生插件：审批说明、设置导航排序。Fork 来源：
 
 - [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) · Apache-2.0（Git 图谱与 SSH 已不在本聚合内）
 - [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) · MIT（专属仓库：[Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish)）
-- [YuJunZhiXue/dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) · MIT（破甲单装包的上游，已不在本聚合内）
 
 原作者版权、各成员 LICENSE 和 NOTICE 完整保留。聚合入口采用 **MIT** 许可。历史变更见 [更新记录](CHANGELOG.md)。

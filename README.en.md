@@ -41,16 +41,6 @@ dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.1.0
 
 Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; recommended Host `0.2.2-rc.5` (compatible with `>=0.2.2-rc.3 <0.3.0-0`, not compatible with `0.3.0` prereleases). Every member retains its own Host compatibility declaration.
 
-### Optional: Install Jailbreak Separately
-
-Jailbreak `@fish-under-sea/dsh-purge-fish` is **not bundled**. Install it separately when needed—it injects replaceable cleanup prompts per model and ships a red-team playground with one-click rollback:
-
-```sh
-dsh plugin --profile <profile> add https://github.com/Fish-under-sea/dsh-purge/archive/refs/heads/master.tar.gz
-```
-
-Its own `cordis.patch.yml` performs the host prompt rewrite; the bundle no longer does it. Row id `dsh-purge` and data directory `$DSH_HOME/redteam` are unchanged.
-
 ## 📖 What's New & Migration
 
 ### What's New in 3.1.0
@@ -67,7 +57,7 @@ Its own `cordis.patch.yml` performs the host prompt rewrite; the bundle no longe
 
 - Back up `$DSH_HOME`, the profile manifest, patches, and any locally linked sources first.
 - **Retired plugins**: `dsh-ssh-fish` retired in **3.1.0** (**3.0.1** was the last aggregate shipping it); `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` retired in **3.0.1** (**2.3.1** was the last aggregate shipping them). All six are removed from this repository and deprecated on npm while remaining installable at pinned versions.
-- **Git Graph & Jailbreak remain standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
+- **Git Graph remains standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
 - **Deprecated releases**: Versions below `2.3.1` and withdrawn `3.0.0` are deprecated on npm; install `@fish-under-sea/dsh-fish@3.1.0` and manually clean up legacy standalone rows in the plugin manager before restarting.
 - **Stale profile rows**: After upgrading, remove retired rows such as `visual-companion` and `ui-task-board` from your profile `cordis.patch.yml`; legacy `$DSH_HOME/task-board/`, `$DSH_HOME/dsh-git-sync/`, and `$DSH_HOME/dsh-ssh.json` data files are left untouched.
 - **Coexistence & data**: Do not enable upstream `dsh-web-all` alongside Fish rows. Data stays under `$DSH_HOME` or the workspace (physical deletion is irreversible; schedules and team runs consume real model quota).
@@ -92,6 +82,5 @@ Fish-native plugins: Approval Guide, Settings Navigation. Fork sources:
 
 - [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) · Apache-2.0 (Git Graph and SSH are no longer bundled)
 - [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) · MIT (dedicated repo: [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish))
-- [YuJunZhiXue/dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) · MIT (upstream of the standalone Jailbreak package)
 
 Original copyrights and each member's LICENSE/NOTICE are retained. The aggregate entry is licensed under **MIT**. Historical changes live in [CHANGELOG](CHANGELOG.en.md).
