@@ -3,7 +3,7 @@
 - 日期：2026-12-12
 - 仓库：`D:\Harbor\01_Core\dsh-fish`（`@fish-under-sea/dsh-fish`，分支 `main`）
 - **宿主基准：DSH Desktop 最新内核 `0.2.2-rc.5`**（`@deepseek-ai/dsh` 的 npm `latest` 与 `next` 标签）
-- 状态：阶段 1（2.3.1）与阶段 2（退役，3.0.1）已执行完毕；阶段 3（追上游）因环境无法构建而推迟到 3.1.0
+- 状态：阶段 1（2.3.1）、阶段 2（退役，3.0.1）与阶段 3（退役 `dsh-ssh-fish`、追上游 + 专属仓库同步，3.1.0）均已执行完毕并发布
 
 > 本规格在 2026-12-12 依用户指示把宿主基准从 `0.3.0-alpha.1` 改为 `0.2.2-rc.5`，`0.3.0` 预发布线整体移出范围（见 §9）。
 
@@ -376,3 +376,16 @@
 - `npm deprecate` 的语法是 `<包>@<范围> <消息>`；把范围与消息当成两个位置参数会导致消息变成范围字符串，且无范围的包规格会把**所有版本**（含应保留的 2.3.1）标成弃用。
 - 沙箱内 Git 凭据助手无法运行（助手经 `sh` 执行被拒），推送需改用带凭据的一次性远端 URL；`npm publish <目录>` 会因 spawn 受限而失败，只能发布 tarball。
 - 全量与按包过滤的 `pnpm install` 均以 pnpm 内部栈溢出终止 → **本环境无法重建 `lib/`**，任何需要重新构建的改动都不能在此发布。
+
+---
+
+## 15. 阶段 3（3.1.0）执行结果（2026-12-12）
+
+| 事项 | 结果 |
+| --- | --- |
+| 退役 `dsh-ssh-fish` | 源码删除、聚合 6 → 5 成员（`ea0a85f`）；npm 全版本标记 deprecated（注明 3.0.1 为最后包含版本）；SSH 主机密钥校验缺口随之不再由聚合包暴露 |
+| `dsh-web` 追平 v0.4.21 | `dsh-usage-fish` 与 `dsh-session-archive-fish` 完成 v0.4.16 → v0.4.21 三方合并（`a4d88a5`），含 `src/host/connection-trust.ts` 与共享预设 `shared/tsdown.client.ts` / `shared/web-platform.ts` |
+| AgentTeams 追平 v0.1.33 | 完成 v0.1.31 → v0.1.33 三方合并，合入 `TeamConsole`、`RuntimeControls`、`MemberInspector` 与 `telemetry.ts`，保留全部 Fish 十八厂商美术与「启用AgentTeam」开关接管 |
+| 专属仓库同步 | 已将 3.1.0 源码、构建产物、`release-notes/v3.1.0.md`、`.dsh/skills` 镜像及固定格式 README 同步至 `Fish-under-sea/dsh-agent-teams-fish` |
+| DSH `0.2.2-rc.5` 适配与构建 | 全仓 327 个 DSH 开发包收敛至 `0.2.2-rc.5`，`typecheck` / `build` / `doctor` / mock-LLM `verify:runtime-e2e`（`wireRequests=19, switchedRev=3`）与全套 `verify` 通过；修复 `dsh-settings-nav-order` `host.test.mjs` 陈旧 `companion` 断言（102/102） |
+| 门禁与发布 | `release-contract` 8/8、`compatibility-tdd` 5/5；全部 6 个 3.1.0 包发布到 npm（`latest = 3.1.0`）并从 registry 下载校验 gzip 与入口文件完整；`scripts/pack-tarball.mjs` 固定 Windows 使用系统 `bsdtar` |
