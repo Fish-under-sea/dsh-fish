@@ -118,7 +118,7 @@ function mountOnce(packageName, fn) {
 	return mount;
 }
 //#endregion
-//#region ../../node_modules/@deepseek-ai/dsh-brand/lib/index.js
+//#region node_modules/@deepseek-ai/dsh-brand/lib/index.js
 /**
 * Duplicate-install-safe nominal primitive helpers.
 *
@@ -141,14 +141,14 @@ function brandString(value) {
 	return value;
 }
 //#endregion
-//#region ../../node_modules/@deepseek-ai/dsh-credentials/lib/index.js
+//#region node_modules/@deepseek-ai/dsh-credentials/lib/index.js
 /**
 * Service Definition for the credential-reference capability seam (`ctx.credentials`). Settings and composition files carry
 * *references* to secrets — environment-variable names — while providers own
 * the actual values and their storage. Consumers resolve a reference once per
 * operation, so a changed credential reaches the next operation without any
 * plugin restart, and configuration surfaces describe a reference without
-* ever seeing its value.
+* ever seeing its full value.
 * @module @deepseek-ai/dsh-credentials
 */
 const REF_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -298,12 +298,19 @@ function toIso(value) {
 	const date = new Date(text);
 	return Number.isNaN(date.getTime()) ? void 0 : date.toISOString();
 }
-/** Used-percent helper guarding zero/absent limits. */
-function usedPercent(used, limit) {
-	const usedNum = toNum(used);
+/**
+* Used-percent helper for quota rows reporting `limit` plus `used` and/or
+* `remaining`. Prefers `used` when present; when a provider omits `used` and
+* reports only `remaining` + `limit` (issue #2045), derives used as
+* `limit - remaining`, clamped to 0-100.
+*/
+function quotaUsedPercent(used, remaining, limit) {
 	const limitNum = toNum(limit);
-	if (usedNum === void 0 || limitNum === void 0 || limitNum <= 0) return void 0;
-	return Math.max(0, Math.min(100, usedNum / limitNum * 100));
+	if (limitNum === void 0 || limitNum <= 0) return void 0;
+	const usedNum = toNum(used);
+	if (usedNum !== void 0) return clampPercent(usedNum / limitNum * 100);
+	const remainingNum = toNum(remaining);
+	if (remainingNum !== void 0) return clampPercent((limitNum - remainingNum) / limitNum * 100);
 }
 function bearer(apiKey) {
 	return { authorization: `Bearer ${apiKey}` };
@@ -381,7 +388,7 @@ const KIMI_CODING = {
 				const duration = typeof window === "object" && window !== null ? toNum(window.duration) : void 0;
 				const unit = typeof window === "object" && window !== null ? str(window.timeUnit) : void 0;
 				const key = duration === 300 && unit === "TIME_UNIT_MINUTE" ? "5h" : duration !== void 0 ? `w-${duration}` : "window";
-				const percent = usedPercent(row.used, row.limit);
+				const percent = quotaUsedPercent(row.used, row.remaining, row.limit);
 				windows.push({
 					key,
 					name: str(row.name),
@@ -395,7 +402,7 @@ const KIMI_CODING = {
 				windows.push({
 					key: "week",
 					name: "Weekly",
-					percent: usedPercent(weekly.used, weekly.limit),
+					percent: quotaUsedPercent(weekly.used, weekly.remaining, weekly.limit),
 					resetsAt: toIso(weekly.resetTime)
 				});
 			}
@@ -625,7 +632,7 @@ const ZENMUX = {
 */
 const OPENAI_CODEX = {
 	ids: ["openai-codex"],
-	displayName: "Codex (ChatGPT 订阅)",
+	displayName: "Codex (ChatGPT)",
 	plan: {
 		build: ({ apiKey, accountId }) => ({
 			url: "https://chatgpt.com/backend-api/wham/usage",
@@ -668,6 +675,14 @@ function codexWindowKey(seconds) {
 	const hours = seconds / 3600;
 	return hours >= 24 ? `${Math.round(hours / 24)}_day` : `${Math.round(hours)}_hour`;
 }
+const MOONSHOT_CN = moonshotBalance("api.moonshot.cn", "CNY", ["moonshotai-cn"]);
+const MOONSHOT_INTL = moonshotBalance("api.moonshot.ai", "USD", ["moonshotai"]);
+const GLM_CN = glmPlan("open.bigmodel.cn", ["zai-coding-cn"]);
+const GLM_INTL = glmPlan("api.z.ai", ["zai", "zai-coding"]);
+const MINIMAX_CN = minimaxPlan("api.minimaxi.com", ["minimax-cn"]);
+const MINIMAX_INTL = minimaxPlan("api.minimax.io", ["minimax"]);
+const SILICONFLOW_CN = siliconFlow("api.siliconflow.cn", ["siliconflow", "siliconflow-cn"], "CNY");
+const SILICONFLOW_INTL = siliconFlow("api.siliconflow.com", ["siliconflow-intl"], "USD");
 /**
 * The adapter registry, in no particular order. Route keys come from the
 * pi-ai provider catalog plus the routes this deployment observed in user
@@ -675,23 +690,142 @@ function codexWindowKey(seconds) {
 */
 const PROVIDER_ADAPTERS = [
 	DEEPSEEK,
-	moonshotBalance("api.moonshot.cn", "CNY", ["moonshotai-cn"]),
-	moonshotBalance("api.moonshot.ai", "USD", ["moonshotai"]),
+	MOONSHOT_CN,
+	MOONSHOT_INTL,
 	KIMI_CODING,
-	glmPlan("open.bigmodel.cn", ["zai-coding-cn"]),
-	glmPlan("api.z.ai", ["zai", "zai-coding"]),
+	GLM_CN,
+	GLM_INTL,
 	OPENCODE_GO,
-	minimaxPlan("api.minimaxi.com", ["minimax-cn"]),
-	minimaxPlan("api.minimax.io", ["minimax"]),
+	MINIMAX_CN,
+	MINIMAX_INTL,
 	OPENAI_CODEX,
 	OPENROUTER,
-	siliconFlow("api.siliconflow.cn", ["siliconflow", "siliconflow-cn"], "CNY"),
-	siliconFlow("api.siliconflow.com", ["siliconflow-intl"], "USD"),
+	SILICONFLOW_CN,
+	SILICONFLOW_INTL,
 	ZENMUX
+];
+/**
+* Trusted official HTTPS endpoint rules so secondary custom-id accounts
+* (e.g. `kimi-coding-2` with `baseURL: https://api.kimi.com/coding/v1`)
+* resolve the vendor adapter without coupling to the route name (issue #2045).
+* Order matters only when rules share a host (longest prefix first).
+*/
+const ENDPOINT_ADAPTERS = [
+	{
+		host: "api.kimi.com",
+		pathPrefix: "/coding",
+		adapter: KIMI_CODING
+	},
+	{
+		host: "api.deepseek.com",
+		pathPrefix: "",
+		adapter: DEEPSEEK
+	},
+	{
+		host: "api.moonshot.cn",
+		pathPrefix: "",
+		adapter: MOONSHOT_CN
+	},
+	{
+		host: "api.moonshot.ai",
+		pathPrefix: "",
+		adapter: MOONSHOT_INTL
+	},
+	{
+		host: "open.bigmodel.cn",
+		pathPrefix: "/api/coding/paas",
+		adapter: GLM_CN
+	},
+	{
+		host: "open.bigmodel.cn",
+		pathPrefix: "/api/paas",
+		adapter: GLM_CN
+	},
+	{
+		host: "open.bigmodel.cn",
+		pathPrefix: "/api/anthropic",
+		adapter: GLM_CN
+	},
+	{
+		host: "api.z.ai",
+		pathPrefix: "/api/coding/paas",
+		adapter: GLM_INTL
+	},
+	{
+		host: "api.z.ai",
+		pathPrefix: "/api/paas",
+		adapter: GLM_INTL
+	},
+	{
+		host: "api.z.ai",
+		pathPrefix: "/api/anthropic",
+		adapter: GLM_INTL
+	},
+	{
+		host: "opencode.ai",
+		pathPrefix: "/zen/go",
+		adapter: OPENCODE_GO
+	},
+	{
+		host: "api.minimaxi.com",
+		pathPrefix: "",
+		adapter: MINIMAX_CN
+	},
+	{
+		host: "api.minimax.io",
+		pathPrefix: "",
+		adapter: MINIMAX_INTL
+	},
+	{
+		host: "openrouter.ai",
+		pathPrefix: "/api",
+		adapter: OPENROUTER
+	},
+	{
+		host: "api.siliconflow.cn",
+		pathPrefix: "",
+		adapter: SILICONFLOW_CN
+	},
+	{
+		host: "api.siliconflow.com",
+		pathPrefix: "",
+		adapter: SILICONFLOW_INTL
+	},
+	{
+		host: "zenmux.ai",
+		pathPrefix: "/api",
+		adapter: ZENMUX
+	}
 ];
 /** Find the adapter serving a provider route key, if any. */
 function adapterFor(provider) {
 	return PROVIDER_ADAPTERS.find((adapter) => adapter.ids.includes(provider));
+}
+/**
+* Resolve the adapter for a configured route: known catalog ids stay bound
+* through `adapterFor()` (preserving #1688 origin checks on resellers),
+* family-only non-key routes like `deepseek-account` stay excluded even when
+* pointed at an official endpoint (#1772 guard), and custom route ids fall
+* back to matching trusted official HTTPS inference endpoints (#2045).
+*/
+function resolveRouteAdapter(provider, baseURL) {
+	if (PROVIDER_ADAPTERS.some((adapter) => adapter.familyOnlyIds?.includes(provider))) return void 0;
+	const byId = adapterFor(provider);
+	if (byId !== void 0) return byId;
+	if (baseURL === void 0 || baseURL.trim() === "") return void 0;
+	let url;
+	try {
+		url = new URL(baseURL);
+	} catch {
+		return;
+	}
+	if (url.protocol !== "https:") return void 0;
+	const host = url.hostname.toLowerCase();
+	const path = url.pathname;
+	for (const rule of ENDPOINT_ADAPTERS) {
+		if (rule.host !== host) continue;
+		if (rule.pathPrefix === "" || path === rule.pathPrefix || path.startsWith(`${rule.pathPrefix}/`)) return rule.adapter;
+	}
 }
 /** Origin of a configured base URL, or undefined when it cannot be parsed. */
 function originOf(baseURL) {
@@ -1384,6 +1518,37 @@ function resolveSpendDisplay(input) {
 * ever sees the overview document.
 * @module @fish-under-sea/dsh-usage-fish/host/usage-service
 */
+/** Combine recharge wallets and bonus wallets into one display balance, preferring CNY. */
+function mergeDeepSeekAccountBalance(value, bonusWallets) {
+	let cnyTotal = 0;
+	let hasCny = false;
+	let usdTotal = 0;
+	let hasUsd = false;
+	for (const wallet of [...value, ...bonusWallets]) {
+		const amount = Number(wallet.balance);
+		if (!Number.isFinite(amount)) continue;
+		const code = wallet.currency.toUpperCase();
+		if (code === "CNY") {
+			cnyTotal += amount;
+			hasCny = true;
+		} else if (code === "USD") {
+			usdTotal += amount;
+			hasUsd = true;
+		}
+	}
+	if (hasCny) return {
+		currency: "CNY",
+		totalBalance: cnyTotal.toFixed(2)
+	};
+	if (hasUsd) return {
+		currency: "USD",
+		totalBalance: usdTotal.toFixed(2)
+	};
+	return {
+		currency: "CNY",
+		totalBalance: "0.00"
+	};
+}
 /** Probe timeout per HTTP call. */
 const PROBE_TIMEOUT_MS = 1e4;
 /** Ledger flush debounce. */
@@ -1553,18 +1718,21 @@ var UsageService = class {
 	overview() {
 		const todayKey = localDateKey(Date.now());
 		const routes = this.listProviderRoutes();
+		const deepseekAccount = this.deepseekAccountService();
 		const providers = [];
 		for (const route of routes) {
-			const adapter = adapterFor(route.id);
+			const baseUrl = this.routeBaseUrl(route.id);
+			const adapter = resolveRouteAdapter(route.id, baseUrl);
+			const accountManaged = route.id === "deepseek-account" && deepseekAccount !== void 0;
 			const snapshot = this.snapshots.get(route.id);
 			const error = snapshot?.balanceError ?? snapshot?.planError;
 			providers.push({
 				provider: route.id,
-				displayName: route.displayName || adapter?.displayName || route.id,
+				displayName: route.displayName || adapter?.displayName || (accountManaged ? "DeepSeek Account" : route.id),
 				credential: snapshot?.credential ?? "none",
-				supported: adapter !== void 0 && (adapter.balance !== void 0 || adapter.plan !== void 0),
-				...adapter?.balance !== void 0 && balanceAppliesToRoute(adapter, this.routeBaseUrl(route.id)) ? { balanceSupported: true } : {},
-				...adapter?.balance !== void 0 && !balanceAppliesToRoute(adapter, this.routeBaseUrl(route.id)) ? { balanceSupported: false } : {},
+				supported: accountManaged || adapter !== void 0 && (adapter.balance !== void 0 || adapter.plan !== void 0),
+				...accountManaged || adapter?.balance !== void 0 && balanceAppliesToRoute(adapter, baseUrl) ? { balanceSupported: true } : {},
+				...!accountManaged && adapter?.balance !== void 0 && !balanceAppliesToRoute(adapter, baseUrl) ? { balanceSupported: false } : {},
 				...adapter?.plan !== void 0 ? { planSupported: true } : {},
 				...snapshot?.balance !== void 0 ? { balance: snapshot.balance } : {},
 				...snapshot?.plan !== void 0 ? { plan: snapshot.plan } : {},
@@ -1701,7 +1869,7 @@ var UsageService = class {
 	* adapter-less routes, yet the sidebar strip still needs a legible title.
 	*/
 	routeDisplayName(provider) {
-		return this.listProviderRoutes().find((entry) => entry.id === provider)?.displayName || adapterFor(provider)?.displayName || provider;
+		return this.listProviderRoutes().find((entry) => entry.id === provider)?.displayName || resolveRouteAdapter(provider, this.routeBaseUrl(provider))?.displayName || provider;
 	}
 	onSessionEvent(session, event) {
 		try {
@@ -1860,10 +2028,15 @@ var UsageService = class {
 				this.pruneIfNeeded();
 				const routes = this.listProviderRoutes();
 				const seen = /* @__PURE__ */ new Set();
+				const deepseekAccount = this.deepseekAccountService();
 				for (const route of routes) {
 					if (this.disposed) return;
 					seen.add(route.id);
-					const adapter = adapterFor(route.id);
+					if (route.id === "deepseek-account" && deepseekAccount !== void 0) {
+						await this.probeDeepSeekAccount(route, deepseekAccount);
+						continue;
+					}
+					const adapter = resolveRouteAdapter(route.id, this.routeBaseUrl(route.id));
 					if (adapter === void 0 || adapter.balance === void 0 && adapter.plan === void 0) continue;
 					await this.probeRoute(route, adapter);
 				}
@@ -2028,6 +2201,85 @@ var UsageService = class {
 	routeBaseUrl(provider) {
 		return this.piAiProfile(provider)?.baseURL ?? (isDeepSeekProviderRoute(provider) ? this.deepseekBaseUrl() : void 0);
 	}
+	/** Optional host-mounted App-managed DeepSeek account service (#2047). */
+	deepseekAccountService() {
+		return service(this.ctx, "deepseekAccount");
+	}
+	/**
+	* Read App-managed DeepSeek account balance through the host service without
+	* ever touching API-key endpoints or `DEEPSEEK_API_KEY` fallbacks (#2047).
+	*/
+	async probeDeepSeekAccount(route, accountService) {
+		const previous = this.snapshots.get(route.id);
+		const displayName = route.displayName || "DeepSeek Account";
+		let credential = previous?.credential ?? "none";
+		try {
+			if ((await accountService.getState()).status !== "credential-stored") {
+				this.snapshots.set(route.id, {
+					provider: route.id,
+					displayName,
+					credential: "none",
+					supported: true,
+					updatedAt: Date.now()
+				});
+				return;
+			}
+			credential = "oauth";
+			const offsetMin = (/* @__PURE__ */ new Date()).getTimezoneOffset();
+			const client = {
+				version: "0.2.2",
+				locale: "zh-CN",
+				timezoneOffsetSeconds: offsetMin === 0 ? 0 : -offsetMin * 60
+			};
+			const outcome = await accountService.getBalance(client);
+			if (outcome === null) {
+				this.snapshots.set(route.id, {
+					provider: route.id,
+					displayName,
+					credential: "none",
+					supported: true,
+					updatedAt: Date.now()
+				});
+				return;
+			}
+			if (outcome.status === "failed") {
+				this.snapshots.set(route.id, {
+					provider: route.id,
+					displayName,
+					credential: "oauth",
+					supported: true,
+					...previous?.balance !== void 0 ? { balance: previous.balance } : {},
+					balanceError: "account balance query failed",
+					updatedAt: Date.now()
+				});
+				return;
+			}
+			const now = Date.now();
+			const merged = mergeDeepSeekAccountBalance(outcome.value, outcome.bonusWallets);
+			this.snapshots.set(route.id, {
+				provider: route.id,
+				displayName,
+				credential: "oauth",
+				supported: true,
+				balance: {
+					...merged,
+					updatedAt: now
+				},
+				updatedAt: now
+			});
+		} catch (error) {
+			const message = error instanceof Error ? error.message.slice(0, 200) : String(error);
+			this.snapshots.set(route.id, {
+				provider: route.id,
+				displayName,
+				credential,
+				supported: true,
+				...previous?.balance !== void 0 ? { balance: previous.balance } : {},
+				balanceError: message || "account balance query failed",
+				updatedAt: Date.now()
+			});
+		}
+	}
 };
 //#endregion
 //#region src/host/loopback.ts
@@ -2154,6 +2406,7 @@ function makeUsageOverviewRoute(ctx, service) {
 	return {
 		kind: "exact",
 		path: "/api/dsh-usage/overview",
+		auth: "anonymous",
 		handler: async (req, res) => {
 			if (!isUsageAllowed(ctx, req)) {
 				writeJson(res, 403, {
@@ -2180,6 +2433,7 @@ function makeUsageDayRoute(ctx, service) {
 	return {
 		kind: "exact",
 		path: "/api/dsh-usage/day",
+		auth: "anonymous",
 		handler: (req, res) => {
 			if (!isUsageAllowed(ctx, req)) {
 				writeJson(res, 403, {
@@ -2214,6 +2468,7 @@ function makeUsageRefreshRoute(ctx, service) {
 	return {
 		kind: "exact",
 		path: "/api/dsh-usage/refresh",
+		auth: "anonymous",
 		handler: async (req, res) => {
 			if (!isUsageAllowed(ctx, req)) {
 				writeJson(res, 403, {

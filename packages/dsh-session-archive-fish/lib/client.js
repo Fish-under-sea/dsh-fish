@@ -878,7 +878,7 @@ window.__ModuleLoader__.load({
 		* below is unwired.
 		*/
 		function dictionary() {
-			return (typeof document !== "undefined" ? document.documentElement.lang : "zh").toLowerCase().startsWith("en") ? en : zh;
+			return (typeof document !== "undefined" && document.documentElement.lang !== "" ? document.documentElement.lang : "zh").toLowerCase().startsWith("zh") ? zh : en;
 		}
 		/**
 		* Locale-service translate seat, wired by the browser apply() through

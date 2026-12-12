@@ -111,6 +111,8 @@ export interface NumberConstraints {
     integer?: boolean;
     /** The accepted value must be at least this. */
     min?: number;
+    /** The accepted value must be at most this. */
+    max?: number;
 }
 /** A whole- or decimal-number field. An empty draft clears the field; any other draft that is not a finite number within the constraints stays unwritten. */
 export declare function numberField(field: string, constraints?: NumberConstraints): FieldSpec;

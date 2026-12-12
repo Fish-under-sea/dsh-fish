@@ -1932,11 +1932,53 @@ function isLoopbackRequest(request) {
 	}
 }
 //#endregion
+//#region src/host/connection-trust.ts
+function resolveConnection(ctx) {
+	try {
+		const candidate = typeof ctx.get === "function" ? ctx.get("connection", false) ?? ctx.get("connection") : ctx.connection;
+		return candidate !== void 0 && candidate !== null && (typeof candidate.admit === "function" || typeof candidate.requestRejection === "function") ? candidate : void 0;
+	} catch {
+		return;
+	}
+}
+/** Whether the Host's own authenticated/trusted-host decision admits a request. */
+function connectionAdmits(connection, request) {
+	if (connection === void 0) return false;
+	try {
+		if (typeof connection.admit === "function") {
+			const admission = connection.admit(request);
+			return admission.rejection === void 0 && "peer" in admission && admission.peer !== void 0;
+		}
+		if (typeof connection.requestRejection === "function") return connection.requestRejection(request) === void 0;
+		return false;
+	} catch {
+		return false;
+	}
+}
+/**
+* Capture connection in a scope that also injects connection.authentication:
+* admit(request) resolves that service through the calling fiber. The returned
+* reader falls back to a bare optional lookup on cohorts without that service.
+*/
+function captureConnection(ctx, effectName) {
+	let captured;
+	const inject = ctx.inject;
+	if (typeof inject === "function") inject.call(ctx, ["connection", "connection.authentication"], (scoped) => {
+		scoped.effect(() => {
+			captured = resolveConnection(scoped);
+			return () => {
+				captured = void 0;
+			};
+		}, effectName);
+	});
+	return () => captured ?? resolveConnection(ctx);
+}
+//#endregion
 //#region src/host/routes.ts
 const ARCHIVE_API_PREFIX = "/api/dsh-session-archive";
 /** Batch bodies carry id arrays; 4 MiB covers ~50k ids with margin. */
 const BODY_MAX_BYTES = 4e6;
-function fenced(req, res) {
+function loopbackFenced(req, res) {
 	if (!isLoopbackRequest(req)) {
 		writeJson(res, 403, {
 			ok: false,
@@ -1974,7 +2016,7 @@ function batchBody(body) {
 function errorDetail(error) {
 	return error instanceof Error ? error.message.slice(0, 300) : String(error);
 }
-function makeInventoryRoute(service) {
+function makeInventoryRoute(service, fenced = loopbackFenced) {
 	return {
 		kind: "exact",
 		path: `${ARCHIVE_API_PREFIX}/inventory`,
@@ -1991,7 +2033,7 @@ function makeInventoryRoute(service) {
 		}
 	};
 }
-function makePreviewRoute(service) {
+function makePreviewRoute(service, fenced = loopbackFenced) {
 	return {
 		kind: "exact",
 		path: `${ARCHIVE_API_PREFIX}/preview`,
@@ -2016,7 +2058,7 @@ function makePreviewRoute(service) {
 		}
 	};
 }
-function batchRoute(service, path, run) {
+function batchRoute(service, path, run, fenced = loopbackFenced) {
 	return {
 		kind: "exact",
 		path,
@@ -2078,19 +2120,19 @@ function batchRoute(service, path, run) {
 		}
 	};
 }
-function makeArchiveRoute(service) {
-	return batchRoute(service, `${ARCHIVE_API_PREFIX}/archive`, (body) => service.archive(body.ids, "manual", body.currentSessionId));
+function makeArchiveRoute(service, fenced = loopbackFenced) {
+	return batchRoute(service, `${ARCHIVE_API_PREFIX}/archive`, (body) => service.archive(body.ids, "manual", body.currentSessionId), fenced);
 }
-function makeUnarchiveRoute(service) {
-	return batchRoute(service, `${ARCHIVE_API_PREFIX}/unarchive`, (body) => service.unarchive(body.ids));
+function makeUnarchiveRoute(service, fenced = loopbackFenced) {
+	return batchRoute(service, `${ARCHIVE_API_PREFIX}/unarchive`, (body) => service.unarchive(body.ids), fenced);
 }
-function makeDeleteRoute(service) {
+function makeDeleteRoute(service, fenced = loopbackFenced) {
 	return batchRoute(service, `${ARCHIVE_API_PREFIX}/delete`, (body) => service.deleteSessions(body.ids, {
 		currentSessionId: body.currentSessionId,
 		...body.expectedTotal !== void 0 ? { expectedTotal: body.expectedTotal } : {}
-	}));
+	}), fenced);
 }
-function makeAutoPreviewRoute(service) {
+function makeAutoPreviewRoute(service, fenced = loopbackFenced) {
 	return {
 		kind: "exact",
 		path: `${ARCHIVE_API_PREFIX}/auto/preview`,
@@ -2107,7 +2149,7 @@ function makeAutoPreviewRoute(service) {
 		}
 	};
 }
-function makeAutoRunRoute(service) {
+function makeAutoRunRoute(service, fenced = loopbackFenced) {
 	return {
 		kind: "exact",
 		path: `${ARCHIVE_API_PREFIX}/auto/run`,
@@ -2155,16 +2197,20 @@ function makeAutoRunRoute(service) {
 		}
 	};
 }
-function makeArchiveRoutes(service) {
+function makeArchiveRoutes(service, connection) {
+	const fenced = (req, res) => connectionAdmits(connection?.(), req) || loopbackFenced(req, res);
 	return [
-		makeInventoryRoute(service),
-		makePreviewRoute(service),
-		makeArchiveRoute(service),
-		makeUnarchiveRoute(service),
-		makeDeleteRoute(service),
-		makeAutoPreviewRoute(service),
-		makeAutoRunRoute(service)
-	];
+		makeInventoryRoute(service, fenced),
+		makePreviewRoute(service, fenced),
+		makeArchiveRoute(service, fenced),
+		makeUnarchiveRoute(service, fenced),
+		makeDeleteRoute(service, fenced),
+		makeAutoPreviewRoute(service, fenced),
+		makeAutoRunRoute(service, fenced)
+	].map((route) => ({
+		...route,
+		auth: "anonymous"
+	}));
 }
 //#endregion
 //#region src/index.ts
@@ -2188,6 +2234,7 @@ const Config = z.object({
 	checkIntervalMin: z.number().min(15).max(1440).default(60).volatile()
 });
 const apply = mountOnce("@fish-under-sea/dsh-session-archive-fish", (ctx, config) => {
+	const connection = captureConnection(ctx, "dsh-session-archive: connection trust");
 	let service;
 	let disposeRoutes;
 	/**
@@ -2209,7 +2256,7 @@ const apply = mountOnce("@fish-under-sea/dsh-session-archive-fish", (ctx, config
 			const next = new ArchiveService(ctx);
 			service = next;
 			next.start();
-			const disposers = makeArchiveRoutes(next).map((route) => ctx.webServer.register(route));
+			const disposers = makeArchiveRoutes(next, connection).map((route) => ctx.webServer.register(route));
 			disposeRoutes = () => {
 				for (const dispose of disposers) try {
 					dispose();

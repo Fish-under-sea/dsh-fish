@@ -93,6 +93,7 @@ window.__ModuleLoader__.load({
 			"usage.plan.windows.week": "每周",
 			"usage.plan.windows.month": "每月",
 			"usage.provider.error": "查询失败：{error}",
+			"usage.provider.openai-codex.name": "Codex (ChatGPT 订阅)",
 			"usage.errorListSeparator": "；",
 			"usage.config.title": "设置",
 			"usage.config.pollIntervalSec": "轮询间隔（秒）",
@@ -176,6 +177,7 @@ window.__ModuleLoader__.load({
 			"usage.plan.windows.week": "Weekly",
 			"usage.plan.windows.month": "Monthly",
 			"usage.provider.error": "Query failed: {error}",
+			"usage.provider.openai-codex.name": "Codex (ChatGPT)",
 			"usage.errorListSeparator": "; ",
 			"usage.config.title": "Settings",
 			"usage.config.pollIntervalSec": "Poll interval (seconds)",
@@ -211,13 +213,19 @@ window.__ModuleLoader__.load({
 			"settings.reset": "Reset",
 			"settings.invalidNumber": "Enter a number, or leave it empty for the default."
 		};
+		const PROVIDER_NAME_KEYS = { "openai-codex": "usage.provider.openai-codex.name" };
 		/**
 		* Active dictionary, picked by the document language at call time. The
 		* section resolves its copy the same tiny way the pet's DOM-injected surface
 		* does (the settings section has no framework locale seat of its own).
 		*/
 		function dictionary() {
-			return (typeof document !== "undefined" ? document.documentElement.lang : "zh").toLowerCase().startsWith("en") ? en : zh;
+			return (typeof document !== "undefined" && document.documentElement.lang !== "" ? document.documentElement.lang : "zh").toLowerCase().startsWith("zh") ? zh : en;
+		}
+		/** Resolve a provider's display name through the active dictionary when it has a key. */
+		function providerDisplayName(providerId, fallback) {
+			const key = PROVIDER_NAME_KEYS[providerId];
+			return key === void 0 ? fallback : t(key);
 		}
 		/** Translate a key with optional `{name}` template params; missing keys degrade to the key. */
 		function t(key, params) {
@@ -1195,7 +1203,7 @@ window.__ModuleLoader__.load({
 		}
 		/** A whole- or decimal-number field. An empty draft clears the field; any other draft that is not a finite number within the constraints stays unwritten. */
 		function numberField(field, constraints = {}) {
-			const { integer = false, min } = constraints;
+			const { integer = false, min, max } = constraints;
 			return {
 				field,
 				entry: "type",
@@ -1207,6 +1215,7 @@ window.__ModuleLoader__.load({
 					if (!Number.isFinite(parsed)) return void 0;
 					if (integer && !Number.isInteger(parsed)) return void 0;
 					if (min !== void 0 && parsed < min) return void 0;
+					if (max !== void 0 && parsed > max) return void 0;
 					return {
 						kind: "set",
 						value: parsed
@@ -1490,7 +1499,7 @@ window.__ModuleLoader__.load({
 			*/
 			landedSet(field, value) {
 				if (this.specOf(field).secret) return true;
-				return this.userLayer()?.[field] === value;
+				return jsonValuesEqual(this.userLayer()?.[field], value);
 			}
 			/**
 			* Read-back judgment for a planned unset: the field must be gone from the
@@ -1549,6 +1558,21 @@ window.__ModuleLoader__.load({
 				for (const listener of this.listeners) listener();
 			}
 		};
+		/** Structural equality for JSON settings values (primitives, arrays, plain objects). */
+		function jsonValuesEqual(left, right) {
+			if (Object.is(left, right)) return true;
+			if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) return false;
+			if (Array.isArray(left) || Array.isArray(right)) {
+				if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+				return left.every((item, index) => jsonValuesEqual(item, right[index]));
+			}
+			const a = left;
+			const b = right;
+			const keysA = Object.keys(a).filter((key) => a[key] !== void 0);
+			const keysB = Object.keys(b).filter((key) => b[key] !== void 0);
+			if (keysA.length !== keysB.length) return false;
+			return keysA.every((key) => Object.hasOwn(b, key) && jsonValuesEqual(a[key], b[key]));
+		}
 		//#endregion
 		//#region src/client/usage-settings-card.ts
 		/** The display currencies the spend figures offer. */
@@ -1743,12 +1767,19 @@ window.__ModuleLoader__.load({
 			const date = new Date(text);
 			return Number.isNaN(date.getTime()) ? void 0 : date.toISOString();
 		}
-		/** Used-percent helper guarding zero/absent limits. */
-		function usedPercent(used, limit) {
-			const usedNum = toNum(used);
+		/**
+		* Used-percent helper for quota rows reporting `limit` plus `used` and/or
+		* `remaining`. Prefers `used` when present; when a provider omits `used` and
+		* reports only `remaining` + `limit` (issue #2045), derives used as
+		* `limit - remaining`, clamped to 0-100.
+		*/
+		function quotaUsedPercent(used, remaining, limit) {
 			const limitNum = toNum(limit);
-			if (usedNum === void 0 || limitNum === void 0 || limitNum <= 0) return void 0;
-			return Math.max(0, Math.min(100, usedNum / limitNum * 100));
+			if (limitNum === void 0 || limitNum <= 0) return void 0;
+			const usedNum = toNum(used);
+			if (usedNum !== void 0) return clampPercent(usedNum / limitNum * 100);
+			const remainingNum = toNum(remaining);
+			if (remainingNum !== void 0) return clampPercent((limitNum - remainingNum) / limitNum * 100);
 		}
 		function bearer(apiKey) {
 			return { authorization: `Bearer ${apiKey}` };
@@ -1826,7 +1857,7 @@ window.__ModuleLoader__.load({
 						const duration = typeof window === "object" && window !== null ? toNum(window.duration) : void 0;
 						const unit = typeof window === "object" && window !== null ? str(window.timeUnit) : void 0;
 						const key = duration === 300 && unit === "TIME_UNIT_MINUTE" ? "5h" : duration !== void 0 ? `w-${duration}` : "window";
-						const percent = usedPercent(row.used, row.limit);
+						const percent = quotaUsedPercent(row.used, row.remaining, row.limit);
 						windows.push({
 							key,
 							name: str(row.name),
@@ -1840,7 +1871,7 @@ window.__ModuleLoader__.load({
 						windows.push({
 							key: "week",
 							name: "Weekly",
-							percent: usedPercent(weekly.used, weekly.limit),
+							percent: quotaUsedPercent(weekly.used, weekly.remaining, weekly.limit),
 							resetsAt: toIso(weekly.resetTime)
 						});
 					}
@@ -2070,7 +2101,7 @@ window.__ModuleLoader__.load({
 		*/
 		const OPENAI_CODEX = {
 			ids: ["openai-codex"],
-			displayName: "Codex (ChatGPT 订阅)",
+			displayName: "Codex (ChatGPT)",
 			plan: {
 				build: ({ apiKey, accountId }) => ({
 					url: "https://chatgpt.com/backend-api/wham/usage",
@@ -2804,7 +2835,7 @@ window.__ModuleLoader__.load({
 				"data-dsh-part": "provider-row",
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 					className: usage_module_css_default.providerName,
-					children: [provider.displayName, current === provider.provider && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					children: [providerDisplayName(provider.provider, provider.displayName), current === provider.provider && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: usage_module_css_default.currentBadge,
 						children: t("usage.current")
 					})]
@@ -2967,7 +2998,7 @@ window.__ModuleLoader__.load({
 							"data-dsh-part": "header",
 							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 								className: usage_module_css_default.currentProvider,
-								children: currentProvider !== void 0 ? `${currentProvider.displayName}${current.model !== void 0 && current.model !== "" ? " · " + current.model : ""}` : null
+								children: currentProvider !== void 0 ? `${providerDisplayName(currentProvider.provider, currentProvider.displayName)}${current.model !== void 0 && current.model !== "" ? " · " + current.model : ""}` : null
 							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 								className: usage_module_css_default.headerActions,
 								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
@@ -3049,7 +3080,7 @@ window.__ModuleLoader__.load({
 											className: usage_module_css_default.providerRow,
 											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 												className: usage_module_css_default.providerName,
-												children: [snapshot.providers.find((provider) => provider.provider === row.provider)?.displayName ?? row.provider, current.provider === row.provider && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												children: [providerDisplayName(row.provider, snapshot.providers.find((provider) => provider.provider === row.provider)?.displayName ?? row.provider), current.provider === row.provider && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 													className: usage_module_css_default.currentBadge,
 													children: t("usage.current")
 												})]
@@ -3087,7 +3118,7 @@ window.__ModuleLoader__.load({
 									})(),
 									snapshot.providers.some((provider) => isConfigured(provider) && provider.error !== void 0) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: usage_module_css_default.errorLine,
-										children: snapshot.providers.filter((provider) => isConfigured(provider) && provider.error !== void 0).map((provider) => `${provider.displayName}: ${t("usage.provider.error", { error: provider.error ?? "" })}`).join(t("usage.errorListSeparator"))
+										children: snapshot.providers.filter((provider) => isConfigured(provider) && provider.error !== void 0).map((provider) => `${providerDisplayName(provider.provider, provider.displayName)}: ${t("usage.provider.error", { error: provider.error ?? "" })}`).join(t("usage.errorListSeparator"))
 									})
 								]
 							})]
@@ -3148,7 +3179,7 @@ window.__ModuleLoader__.load({
 			if (range === void 0) return null;
 			const grandTotal = range.totals.inputTokens + range.totals.outputTokens + range.totals.cacheReadTokens + range.totals.cacheWriteTokens;
 			const maxProvider = Math.max(1, ...range.providers.map((row) => totalOf(row.totals)));
-			const nameOf = (id) => providers.find((provider) => provider.provider === id)?.displayName ?? id;
+			const nameOf = (id) => providerDisplayName(id, providers.find((provider) => provider.provider === id)?.displayName ?? id);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: usage_module_css_default.card,
 				"data-dsh-part": "trend-card",
@@ -3386,7 +3417,7 @@ window.__ModuleLoader__.load({
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 							className: usage_module_css_default.planName,
 							children: [
-								provider.displayName,
+								providerDisplayName(provider.provider, provider.displayName),
 								current === provider.provider && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: usage_module_css_default.currentBadge,
 									children: t("usage.current")
@@ -3644,7 +3675,8 @@ window.__ModuleLoader__.load({
 		function spendProvider(snapshot) {
 			const route = spendRoute(snapshot);
 			if (route === void 0) return void 0;
-			return snapshot.providers.find((entry) => entry.provider === route)?.displayName ?? (route === snapshot.current.provider ? snapshot.current.displayName : void 0) ?? route;
+			const displayName = snapshot.providers.find((entry) => entry.provider === route)?.displayName ?? (route === snapshot.current.provider ? snapshot.current.displayName : void 0);
+			return displayName === void 0 ? route : providerDisplayName(route, displayName);
 		}
 		/**
 		* The headline triple: today's priced spend, else today's tokens, else zero.
@@ -3682,7 +3714,7 @@ window.__ModuleLoader__.load({
 		function balanceLine(snapshot) {
 			const rows = snapshot.providers.filter(balanceRow);
 			if (rows.length === 0) return void 0;
-			return rows.slice(0, BALANCE_CAP).map((provider) => provider.displayName + " " + formatBalance(provider.balance)).join(" · ") + (rows.length > BALANCE_CAP ? " +" + String(rows.length - BALANCE_CAP) : "");
+			return rows.slice(0, BALANCE_CAP).map((provider) => providerDisplayName(provider.provider, provider.displayName) + " " + formatBalance(provider.balance)).join(" · ") + (rows.length > BALANCE_CAP ? " +" + String(rows.length - BALANCE_CAP) : "");
 		}
 		/** Card chrome classes for the current collapse state. */
 		function cardClass(collapsed) {

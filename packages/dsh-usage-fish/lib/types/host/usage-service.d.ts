@@ -172,4 +172,11 @@ export declare class UsageService {
     private deepseekBaseUrl;
     /** The effective base URL for a provider route (pi-ai or deepseek). */
     private routeBaseUrl;
+    /** Optional host-mounted App-managed DeepSeek account service (#2047). */
+    private deepseekAccountService;
+    /**
+     * Read App-managed DeepSeek account balance through the host service without
+     * ever touching API-key endpoints or `DEEPSEEK_API_KEY` fallbacks (#2047).
+     */
+    private probeDeepSeekAccount;
 }

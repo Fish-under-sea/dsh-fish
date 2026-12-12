@@ -53,6 +53,7 @@ export declare const zh: {
     'usage.plan.windows.week': string;
     'usage.plan.windows.month': string;
     'usage.provider.error': string;
+    'usage.provider.openai-codex.name': string;
     'usage.errorListSeparator': string;
     'usage.config.title': string;
     'usage.config.pollIntervalSec': string;
@@ -97,6 +98,8 @@ export type UsageKey = keyof typeof zh;
  * does (the settings section has no framework locale seat of its own).
  */
 export declare function dictionary(): Record<UsageKey, string>;
+/** Resolve a provider's display name through the active dictionary when it has a key. */
+export declare function providerDisplayName(providerId: string, fallback: string): string;
 /** Translate a key with optional `{name}` template params; missing keys degrade to the key. */
 export declare function t(key: string, params?: Record<string, unknown>): string;
 declare module '@deepseek-ai/dsh-client-ui-slots' {

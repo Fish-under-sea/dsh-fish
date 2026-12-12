@@ -80,6 +80,13 @@ export interface ProviderAdapter {
     };
 }
 /**
+ * Used-percent helper for quota rows reporting `limit` plus `used` and/or
+ * `remaining`. Prefers `used` when present; when a provider omits `used` and
+ * reports only `remaining` + `limit` (issue #2045), derives used as
+ * `limit - remaining`, clamped to 0-100.
+ */
+export declare function quotaUsedPercent(used: unknown, remaining: unknown, limit: unknown): number | undefined;
+/**
  * The official pay-as-you-go balance. `deepseek` is the configurable-catalog
  * route key; `deepseek-official` is the live provider route the llm-deepseek
  * adapter registers (sessions and agent-default-model carry it), so both ids
@@ -95,6 +102,14 @@ export declare const DEEPSEEK_API_ORIGIN = "https://api.deepseek.com";
 export declare const PROVIDER_ADAPTERS: readonly ProviderAdapter[];
 /** Find the adapter serving a provider route key, if any. */
 export declare function adapterFor(provider: string): ProviderAdapter | undefined;
+/**
+ * Resolve the adapter for a configured route: known catalog ids stay bound
+ * through `adapterFor()` (preserving #1688 origin checks on resellers),
+ * family-only non-key routes like `deepseek-account` stay excluded even when
+ * pointed at an official endpoint (#1772 guard), and custom route ids fall
+ * back to matching trusted official HTTPS inference endpoints (#2045).
+ */
+export declare function resolveRouteAdapter(provider: string, baseURL: string | undefined): ProviderAdapter | undefined;
 /** Origin of a configured base URL, or undefined when it cannot be parsed. */
 export declare function originOf(baseURL: string | undefined): string | undefined;
 /**
