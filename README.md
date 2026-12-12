@@ -10,7 +10,7 @@
   <img alt="Status" src="https://img.shields.io/badge/Status-Maintained%20%7C%20%E5%B8%B8%E8%A7%84%E7%BB%B4%E6%8A%A4-1f6feb?style=flat-square">
   <a href="https://www.npmjs.com/package/@fish-under-sea/dsh-fish"><img alt="npm" src="https://img.shields.io/npm/v/%40fish-under-sea%2Fdsh-fish?label=npm&color=4f8cff&style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square"></a>
-  <img alt="Plugins" src="https://img.shields.io/badge/Plugins-6%20in%201-8A2BE2?style=flat-square">
+  <img alt="Plugins" src="https://img.shields.io/badge/Plugins-5%20in%201-8A2BE2?style=flat-square">
   <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
 </p>
 
@@ -21,15 +21,14 @@
 > [!NOTE]
 > **维护状态：常规维护（Maintained）** — 本项目持续跟进上游适配与关键功能完善。核心主力项目请见 [Fish-under-sea 主页](https://github.com/Fish-under-sea)。
 
-## ✨ 插件清单（6 合 1）
+## ✨ 插件清单（5 合 1）
 
-以下 6 个成员当前均为 **3.0.1**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **3.0.1**，依赖逐项精确固定。
+以下 5 个成员当前均为 **3.0.1**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **3.0.1**，依赖逐项精确固定。
 
 | 插件 | npm | 功能 |
 | --- | --- | --- |
 | 审批说明 | `@fish-under-sea/dsh-approval-guide` | 为审批弹窗补充中文动作、风险与依据说明；空输入点发送自动续跑。 |
 | 设置导航排序 | `@fish-under-sea/dsh-settings-nav-order` | 重排和隐藏设置侧栏；开始页命令菜单全量排序、跨机恢复；管理扩展命令的图标与中文标题。 |
-| SSH 运维 | `@fish-under-sea/dsh-ssh-fish` | 主机管理、持久连接池、Web PTY 终端、SFTP、端口转发与集群执行。 |
 | 用量统计 | `@fish-under-sea/dsh-usage-fish` | token 台账、余额、订阅配额、峰谷成本估算与侧栏速览。 |
 | 会话归档 | `@fish-under-sea/dsh-session-archive-fish` | 集中检索、批量归档、受保护的级联物理删除与自动保留策略。 |
 | 团队协作 | `@fish-under-sea/dsh-agent-teams-fish` | 自然语言组队、任务依赖 DAG、信箱通信、质量门与修复轮次、持久恢复与厂商美术。 |
@@ -85,7 +84,7 @@ pnpm -r --if-present test
 pnpm -r --if-present build
 ```
 
-聚合自身是空实现，挂载入口是 `cordis.patch.yml`。六个成员都在 `packages/`，lib 已提交，可独立构建与发布；浏览器模块必须以实际包名重新构建。
+聚合自身是空实现，挂载入口是 `cordis.patch.yml`。五个成员都在 `packages/`，lib 已提交，可独立构建与发布；浏览器模块必须以实际包名重新构建。
 
 ## 🤝 来源、致谢与许可
 

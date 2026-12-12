@@ -1,4 +1,4 @@
-# Fish 3.0.0 mounts six separately addressable packages.
+# Fish 3.1.0 mounts five separately addressable packages.
 # Full package names are required by the client scanner.
 # Keep stable row ids to preserve existing profile overrides.
 - insert:
@@ -11,8 +11,6 @@
       config:
         stateDir: .agent-teams
         memberProvider: spawn
-    - id: ssh
-      name: '@fish-under-sea/dsh-ssh-fish'
     - id: usage
       name: '@fish-under-sea/dsh-usage-fish'
     - id: session-archive

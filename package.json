@@ -26,7 +26,6 @@
     "@fish-under-sea/dsh-approval-guide": "3.0.1",
     "@fish-under-sea/dsh-session-archive-fish": "3.0.1",
     "@fish-under-sea/dsh-settings-nav-order": "3.0.1",
-    "@fish-under-sea/dsh-ssh-fish": "3.0.1",
     "@fish-under-sea/dsh-usage-fish": "3.0.1",
     "@fish-under-sea/dsh-agent-teams-fish": "3.0.1"
   },
