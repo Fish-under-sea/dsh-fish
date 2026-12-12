@@ -168,7 +168,19 @@
 
 验证：`release-contract` 8/8、`compatibility-tdd` 5/5、4 个受影响包 tarball 含 `lib/`（§3.1）。
 
-**待办**：推送到 `origin/main` → 12 次 `npm publish`（需凭据与逐次确认）→ tag `v2.3.1` → 回复并关闭 Issue #3。
+**发布结果（2026-12-12 已完成）**：
+
+- 4 个提交已推送到 `origin/main`（`c976b97..d34cbb6`）。
+- 12 个包（11 成员 + 聚合）已 `npm publish`，dist-tag `latest`，全部为 `2.3.1`。
+- tag `v2.3.1` 已推送，GitHub Release 已由 `release.yml` 生成（workflow 结论 `success`）。
+- 从 registry 下载已发布产物复核：4 个受影响包的 `lib/` 条目分别为 43 / 42 / 37 / 106，入口文件各 2 个齐全。
+- Issue #3 已完整回复并关闭。
+- **未执行**：真实宿主运行时加载验证（本轮按用户指示跳过）。
+
+发布过程中的两个环境事实：
+
+- `npm publish` 的 `PUT` 返回 **202 Accepted**（「being processed and may take a few minutes」），版本先进入 registry 的异步处理队列；期间重复发布会得到 `E409 Cannot publish over previously staged version`，`npm view` 也暂时查不到。31.5 MB 的 `dsh-agent-teams-fish` 落地最慢。
+- 沙箱内 Git 凭据助手无法运行（助手经 `sh` 执行，被沙箱拒绝），推送需改用带凭据的一次性远端 URL。
 
 ---
 
@@ -311,11 +323,10 @@
 
 ## 12. 执行顺序与确认闸口
 
-1. ~~阶段 1（2.3.1）~~ —— 已完成 3 个提交。
-2. **需确认**：推送 `origin/main`；**需确认 + 凭据**：12 次 `npm publish`（`latest`）→ tag `v2.3.1` → 回复并关闭 Issue #3。
-3. **需确认**：删除 5 个目录（阶段 2）→ 契约测试与 README 同步 → **需确认**：5 次 `npm deprecate`。
-4. 阶段 3（追上游）→ 验证矩阵全绿。
-5. **需确认**：3.0.0 提交 → 推送 → 7 次 `npm publish` → tag → 回复并关闭 Issue #2。
+1. ~~阶段 1（2.3.1）~~ —— 已完成：4 个提交、12 个包已发布、tag `v2.3.1` 与 Release 已生成、Issue #3 已回复并关闭。
+2. **需确认**：删除 5 个目录（阶段 2）→ 契约测试与 README 同步 → **需确认**：5 次 `npm deprecate`。
+3. 阶段 3（追上游）→ 验证矩阵全绿。
+4. **需确认**：3.0.0 提交 → 推送 → 7 次 `npm publish` → tag → 回复并关闭 Issue #2。
 
 每个 Issue 关闭前先完整回复处理结论。
 
