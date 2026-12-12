@@ -13,7 +13,7 @@
 | 原仓库 | <https://github.com/NanmiCoder/dsh-agent-teams> |
 | npm 包名 | `@nanmicoder/dsh-agent-teams` |
 | 许可证 | **MIT** |
-| 本版基线 | 上游 tag **v0.1.29**（commit `369c278`） |
+| 本版基线 | 上游 tag **v0.1.33**（前序基线 `v0.1.29` / `v0.1.31`） |
 
 ## 本版（dsh-agent-teams-fish）做了什么
 
@@ -53,3 +53,8 @@
 - 角色图是各家角色的 **AI 二次创作**；商标 SVG 是在 simple-icons（`minimax` / `meta` / `mistralai`）与 LobeHub icons（`rwkv` / `bytedance` / `wenxin`）等图标集的单色 path 上按各厂商品牌色着色的**各厂商商标**。两者**版权均归各厂商所有**，随包分发**仅供个人学习与本地使用**。
 - 若你**商用或再分发**（包括把本包再发布到公共 registry、镜像站、或打包进商业产品），请自行评估并取得相应授权 —— 本仓库不代为授权。
 - 想整套换画风仍可用 `artworkDir` 目录覆盖随包素材，命名与降级规则见 [`README.md`](README.md) 与 `src/artwork-source.ts`。
+
+## 3.1.0：追平上游 v0.1.33 与 DSH 0.2.2-rc.5
+
+- 合入上游 `v0.1.32`–`v0.1.33` 新增的跨工作区全局控制台（`TeamConsole`）、运行态控制面（`runtime-control` / `RuntimeControls`）、成员详情与原生 DSH `telemetry` 投影（`MemberInspector` / `telemetry.ts`）、双模型 Web 路由鉴权及 Porcelain Mist Glass 样式体系。
+- 保留全部 Fish 定制层（18 厂商美术、`artworkDir`、高清预览与队长路由跟随、「启用AgentTeam」开关接管、`subagentModelSelectionPolicy` 校验），并与专属仓库 [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish) 保持同步。

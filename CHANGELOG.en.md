@@ -4,6 +4,14 @@
 
 ---
 
+## 3.1.0 (2026-12-12)
+
+- **`dsh-ssh-fish` retired**: removed `packages/dsh-ssh-fish` from this repository; the bundle converges on **5 members** (Approval Guide, Settings Navigation, Usage Monitor, Session Archive, AgentTeams), with `cordis.patch.yml`, root dependencies, lockfile, and release contract tests updated in lockstep. `dsh-ssh-fish` is deprecated on npm and remains installable standalone (**3.0.1 is the last aggregate release that included it**). The remaining Issue #1 SSH host-key verification gap is no longer exposed by the bundle.
+- **`dsh-web` forks synced to v0.4.21**: `dsh-usage-fish` and `dsh-session-archive-fish` three-way merged from v0.4.16 to upstream `zhu1090093659/dsh-web` v0.4.21 (including `src/host/connection-trust.ts` and route gates), updated shared presets `shared/tsdown.client.ts` and `shared/web-platform.ts`, and rebuilt `lib/`.
+- **AgentTeams synced to v0.1.33**: `dsh-agent-teams-fish` synced with upstream `NanmiCoder/dsh-agent-teams` v0.1.33, adding the cross-workspace TeamConsole, live RuntimeControls, and MemberInspector telemetry while preserving Fish 18-vendor artwork and Enable AgentTeam switch takeover, synchronized with `Fish-under-sea/dsh-agent-teams-fish`.
+- **DSH `0.2.2-rc.5` baseline**: converged all 327 DSH workspace packages to `0.2.2-rc.5`, passing `doctor` cohort inspection and real-Harness mock-LLM runtime-control E2E (`wireRequests=19, switchedRev=3`); fixed the stale `companion` assertion in `dsh-settings-nav-order/test/host.test.mjs` (102/102 passing).
+- **Documentation cleanup & unified versioning**: refreshed root and member READMEs while preserving fixed formats, removed the dangling `release-notes/v2.3.0.md` link, and bumped all 5 members and the aggregate to **3.1.0** with exact dependency pins.
+
 ## 3.0.1 (2026-12-12)
 
 - **3.0.0 withdrawn and republished**: during the 3.0.0 publish the `dsh-usage-fish` tarball was corrupt and its version stayed staged on the registry (it cannot be republished), while `dsh-agent-teams-fish` uploaded a corrupt artifact that was rejected; the aggregate 3.0.0 pins both versions exactly, so installing it fails. 3.0.1 republishes all 7 packages and 3.0.0 is deprecated on npm.

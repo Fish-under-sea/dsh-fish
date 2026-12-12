@@ -4,6 +4,14 @@
 
 ---
 
+## 3.1.0（2026-12-12）
+
+- **退役 `dsh-ssh-fish`**：从本仓库移除 `packages/dsh-ssh-fish` 源码与构建产物，聚合收敛为 **5 个成员**（审批说明、设置导航排序、用量统计、会话归档、团队协作），`cordis.patch.yml`、根依赖、lockfile 与发布契约测试同步收敛。该包在 npm 上标记 deprecated，仍可单独安装，**3.0.1 是最后一个包含它的聚合版本**。Issue #1 遗留的 SSH 主机密钥校验缺口随之不再由聚合包暴露。
+- **`dsh-web` 派生包追平 v0.4.21**：`dsh-usage-fish` 与 `dsh-session-archive-fish` 按 `v0.4.16 → v0.4.21` 三方合并追平上游 `zhu1090093659/dsh-web` v0.4.21（含新增 `src/host/connection-trust.ts` 与路由围栏），更新共享预设 `shared/tsdown.client.ts` 与 `shared/web-platform.ts` 并重建 `lib/`。
+- **AgentTeams 追平 v0.1.33**：`dsh-agent-teams-fish` 追平上游 `NanmiCoder/dsh-agent-teams` v0.1.33，合入跨工作区全局控制台（TeamConsole）、运行态控制面（RuntimeControls）、成员详情与原生 DSH telemetry 投影（MemberInspector），完整保留 Fish 十八厂商美术与「启用AgentTeam」开关接管，并与专属仓库 `Fish-under-sea/dsh-agent-teams-fish` 同步更新。
+- **适配 DSH `0.2.2-rc.5`**：全仓 327 个 DSH 开发依赖收敛至 `0.2.2-rc.5`，通过 `doctor` 一致性检验与真实宿主 mock-LLM 运行态 E2E 验证（`wireRequests=19, switchedRev=3`）；修复 `dsh-settings-nav-order` `host.test.mjs` 的陈旧 `companion` 断言（102/102 全绿）。
+- **清理陈旧文档与统一版本**：全面更新根文档及各成员 README（保留固定格式），移除 `release-notes/v2.3.0.md` 悬空链接；5 个成员与聚合包统一升至 **3.1.0**，依赖逐项精确固定。
+
 ## 3.0.1（2026-12-12）
 
 - **撤回 3.0.0 并重发**：3.0.0 发布过程中 `dsh-usage-fish` 的 tarball 损坏、版本卡在 registry 暂存队列（无法重发同版本），`dsh-agent-teams-fish` 上传了损坏产物被拒收；而聚合包 3.0.0 精确依赖这两个版本，安装即失败。3.0.1 重新发布全部 7 个包，3.0.0 已在 npm 标记 deprecated。

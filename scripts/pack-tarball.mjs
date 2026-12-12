@@ -9,7 +9,7 @@
  *
  * Usage: node scripts/pack-tarball.mjs <package-dir> <out.tgz>
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -38,8 +38,12 @@ for (const file of files) {
 
 const out = resolve(outFile)
 mkdirSync(dirname(out), { recursive: true })
+const winTar = process.platform === 'win32'
+  ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+  : 'tar'
+const tarBin = process.platform === 'win32' && existsSync(winTar) ? winTar : 'tar'
 // stdio: 'inherit' — this sandbox forbids capturing a child's piped stdio.
-const tar = spawnSync('tar', ['-czf', out, '-C', stageRoot, 'package'], { stdio: 'inherit' })
+const tar = spawnSync(tarBin, ['-czf', out, '-C', stageRoot, 'package'], { stdio: 'inherit' })
 rmSync(stageRoot, { recursive: true, force: true })
 if (tar.status !== 0) {
   console.error(`tar failed with status ${String(tar.status)}`)

@@ -3,7 +3,14 @@ packages:
 
 linkWorkspacePackages: true
 preferWorkspacePackages: true
+verifyDepsBeforeRun: false
 
-# Allow only the esbuild platform binary installation script.
 allowBuilds:
   esbuild: true
+  '@deepseek-ai/dsh-subprocess-local': false
+  '@google/genai': false
+  cpu-features: false
+  koffi: false
+  node-pty: false
+  protobufjs: false
+  ssh2: false

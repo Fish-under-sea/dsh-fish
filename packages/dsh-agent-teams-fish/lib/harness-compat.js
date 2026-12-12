@@ -1,7 +1,7 @@
 import { installModelSelection } from '@deepseek-ai/dsh-agent';
 import { createUserMessage } from '@deepseek-ai/dsh-llm';
 import * as dshSession from '@deepseek-ai/dsh-session';
-import { SubagentError } from '@deepseek-ai/dsh-subagent';
+import * as dshSubagent from '@deepseek-ai/dsh-subagent';
 import { BUILTIN_DENY_TOOLS, resolveMemberToolFilter } from "./tool-policies.js";
 /**
  * Exact protocol exported by dsh-subagent/internal in Alpha.5 and rc.1.
@@ -49,7 +49,7 @@ function deliverTreePrompt(runtime, tree, parent, childId, content, source, sign
         // Recheck the exact live caller immediately before native inbox acceptance.
         authorize: () => {
             if (tree.rootOf.call(runtime, parent) !== root)
-                throw new SubagentError('AgentTeams caller left its subagent tree', 'UNAUTHORIZED');
+                throw new dshSubagent.SubagentError('AgentTeams caller left its subagent tree', 'UNAUTHORIZED');
         },
     });
 }
@@ -72,8 +72,98 @@ export async function startMember(runtime, spec) {
         return unsupported('missing member creation API');
     return host.startContinuable.call(runtime, spec);
 }
-/** Wrap every available creation API, restoring only this plugin's own methods. */
-export function guardSubagentCreation(ctx, check) {
+function nonNegativeInteger(value) {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+/**
+ * Effective Host delegation budget, or undefined when this host cannot report
+ * it.
+ *
+ * `resolveMaxDepth()` returns the Host setting (`subagent.maxDepth`); a
+ * delegation tool that declares its own `maxDepth` overrides it, and this
+ * plugin cannot read another plugin's tool configuration. The value is
+ * therefore advisory only (spawn-time warning): it must never pre-empt a
+ * creation the Host itself would admit. The authoritative numbers for the
+ * actionable refusal come from the thrown `SubagentDepthError` instead.
+ * @param runtime - the injected subagents service.
+ * @returns the Host depth setting, or undefined when unavailable/invalid.
+ */
+export function hostDelegationBudget(runtime) {
+    const resolve = runtime.resolveMaxDepth;
+    if (typeof resolve !== 'function')
+        return undefined;
+    try {
+        return nonNegativeInteger(resolve.call(runtime));
+    }
+    catch {
+        // A host that refuses the configured shape keeps the advisory silent.
+        return undefined;
+    }
+}
+/**
+ * Absolute delegation depth of one live agent: the Host function when present,
+ * the persisted session header otherwise. The header is the authoritative,
+ * monotone lower bound the Host itself uses, so the fallback cannot undercount.
+ * @param agent - the agent whose depth is read.
+ * @returns its non-negative depth, or `0` when neither source reports one.
+ */
+export function hostDelegationDepth(agent) {
+    const read = dshSubagent.delegationDepthOf;
+    if (typeof read === 'function') {
+        try {
+            const depth = nonNegativeInteger(read(agent));
+            if (depth !== undefined)
+                return depth;
+        }
+        catch {
+            // Strict hosts reject an Agent without runtime options; the header is
+            // still there and carries the same persisted depth.
+        }
+    }
+    return nonNegativeInteger(agent.session?.header?.delegationDepth) ?? 0;
+}
+/**
+ * Whether an error is the Host's own depth refusal. Duck-typed on purpose:
+ * older hosts may not export `SubagentDepthError`, and the class name plus the
+ * two numeric fields are the stable part of that contract.
+ * @param error - the error thrown by a creation call.
+ * @returns whether it is a Host depth refusal, narrowed to its numbers.
+ */
+export function isHostDepthRefusal(error) {
+    if (error === null || typeof error !== 'object')
+        return false;
+    const candidate = error;
+    return candidate.name === 'SubagentDepthError'
+        && nonNegativeInteger(candidate.attemptedDepth) !== undefined
+        && nonNegativeInteger(candidate.maxDepth) !== undefined;
+}
+/**
+ * Rewrite the Host's terse depth refusal into an actionable AgentTeams error.
+ * Every other error is returned unchanged, so provider, quota and contract
+ * failures keep their own text.
+ * @param error - the error thrown by a creation call.
+ * @param memberName - the delegating member, when the parent chain names one.
+ * @returns a new Error for a Host depth refusal, else the original error.
+ */
+export function explainDelegationRefusal(error, memberName) {
+    if (!isHostDepthRefusal(error))
+        return error;
+    const who = memberName === undefined ? 'an AgentTeams member' : `member "${memberName}"`;
+    const detail = error instanceof Error ? error.message : String(error);
+    return new Error(`AgentTeams: ${who} cannot delegate — the Host refused a child at delegation depth ${error.attemptedDepth} `
+        + `because its limit is ${error.maxDepth}. Raise the Host setting "Maximum recursion depth"`
+        + ` (Plugins → Subagent → Limits, config subagent.maxDepth) to at least ${error.attemptedDepth}. `
+        + 'memberMaxDepth only bounds how far AgentTeams members may go; it cannot raise the Host limit. '
+        + `If the Host limit cannot be changed, report to the captain instead of delegating. (host: ${detail})`, { cause: error });
+}
+/**
+ * Wrap every available creation API, restoring only this plugin's own methods.
+ * @param ctx - the plugin context (injects `subagents`).
+ * @param check - the member-relative policy check, run before the Host call.
+ * @param onError - optional translator for a failed creation; the default
+ *   rethrows the Host error untouched.
+ */
+export function guardSubagentCreation(ctx, check, onError) {
     const runtime = ctx.subagents;
     const tree = treeBoundary(ctx.subagents);
     ctx.effect(() => {
@@ -88,13 +178,20 @@ export function guardSubagentCreation(ctx, check) {
                     ? args[0] : args[0].request;
                 const parent = request.parent;
                 check(parent);
-                if (key === 'startActivation' && tree !== undefined) {
-                    const spec = args[0];
-                    const root = tree.rootOf.call(ctx.subagents, parent);
-                    const branch = [parent.id, ...tree.manager.resident.get(parent.id)?.ancestors ?? []];
-                    return trackTreeWork(tree.manager, root, branch, spec.signal, signal => Reflect.apply(original, ctx.subagents, [{ ...spec, signal }]));
+                try {
+                    if (key === 'startActivation' && tree !== undefined) {
+                        const spec = args[0];
+                        const root = tree.rootOf.call(ctx.subagents, parent);
+                        const branch = [parent.id, ...tree.manager.resident.get(parent.id)?.ancestors ?? []];
+                        return await trackTreeWork(tree.manager, root, branch, spec.signal, signal => Reflect.apply(original, ctx.subagents, [{ ...spec, signal }]));
+                    }
+                    return await Reflect.apply(original, ctx.subagents, args);
                 }
-                return Reflect.apply(original, ctx.subagents, args);
+                catch (error) {
+                    if (onError === undefined)
+                        throw error;
+                    throw onError(error, parent);
+                }
             };
             Object.defineProperty(runtime, key, { value: guarded, writable: true, configurable: true });
             disposers.push(() => {
@@ -440,7 +537,7 @@ export function guardSubagentDelivery(ctx, isRetired) {
                 return trackTreeWork(manager, root, branch, options.signal, async (signal) => {
                     signal.throwIfAborted();
                     if (await isRetired(root, childId)) {
-                        throw new SubagentError(`AgentTeams member "${childId}" was retired and cannot be resumed`, 'NOT_RESUMABLE');
+                        throw new dshSubagent.SubagentError(`AgentTeams member "${childId}" was retired and cannot be resumed`, 'NOT_RESUMABLE');
                     }
                     signal.throwIfAborted();
                     return original.call(manager, root, childId, content, { ...options, signal });
@@ -477,7 +574,7 @@ export function guardSubagentDelivery(ctx, isRetired) {
         let active = true;
         const check = async (sender, targetId) => {
             if (active && await isRetired(sender, targetId)) {
-                throw new SubagentError(`AgentTeams member "${targetId}" was retired and cannot be resumed`, 'NOT_RESUMABLE');
+                throw new dshSubagent.SubagentError(`AgentTeams member "${targetId}" was retired and cannot be resumed`, 'NOT_RESUMABLE');
             }
         };
         const guardedLegacy = async (parent, childId, content, options) => {
@@ -573,7 +670,7 @@ export function memberToolFilter(maxDepth, knownTools) {
  */
 function unknownToolNames(error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (!message.includes('unknown global tool'))
+    if (!message.includes('unknown global tool') && !message.includes('unknown inherited tool'))
         return [];
     return [...message.matchAll(/"([^"]+)"/g)].map(match => match[1]);
 }
@@ -635,6 +732,7 @@ export async function drainMemberChildren(runtime, parent, ids) {
             work.controller.abort();
         await Promise.all(pending.map(work => work.settled));
         const targets = [...tree.manager.resident.values()].filter(item => item.root === root
+            && item.maintenance !== true
             && item.ancestors.includes(parent.id) && (selected.has(item.childId) || item.ancestors.some(id => selected.has(id))));
         const results = await Promise.allSettled(targets.map(item => tree.manager.dispose.call(tree.manager, item)));
         const failures = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
@@ -647,4 +745,79 @@ export async function drainMemberChildren(runtime, parent, ids) {
     if (typeof drain !== 'function')
         return unsupported('missing targeted child drain');
     await drain.call(runtime, parent, ids);
+}
+/**
+ * Whether `childId` is currently held by a temporary Harness 0.2.3-alpha.2+
+ * cold maintenance restore (for example `ctx.subagents.selectModel()`).
+ * Maintenance restores must never be clobbered with an older `team.json` route
+ * or treated as a live working member.
+ */
+export function isMaintenanceActivation(runtime, childId) {
+    try {
+        const tree = treeBoundary(runtime);
+        return tree?.manager.resident.get(childId)?.maintenance === true;
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Safe provider listing for error diagnostics: `ctx.subagents.list()` was
+ * removed in Harness 0.2.2+, so feature-detect before calling.
+ */
+export function availableSubagentProviders(runtime) {
+    const host = runtime;
+    if (typeof host.list !== 'function')
+        return [];
+    try {
+        return [...host.list()];
+    }
+    catch {
+        return [];
+    }
+}
+/**
+ * Switch a continuable subagent's model via Harness 0.2.3-alpha.2+'s official
+ * `ctx.subagents.selectModel()` (handles both resident and cold children,
+ * flushes, and verifies durable readback without modifying `agentDefaultModel`).
+ */
+export async function selectSubagentModel(runtime, childId, selection, authority, signal) {
+    const host = runtime;
+    if (typeof host.selectModel !== 'function')
+        return { supported: false };
+    const selected = await host.selectModel.call(runtime, childId, selection, authority, signal ?? new AbortController().signal);
+    return { supported: true, selected };
+}
+function getOptionalService(ctx, name) {
+    const candidate = ctx;
+    return typeof candidate.get === 'function' ? candidate.get(name) : undefined;
+}
+/**
+ * Explicitly flush durable session events when the host exposes `ctx.sessions.flush`.
+ * Harness does not flush automatically on `turn/end`, so critical mutations
+ * (model switches, pause checkpoints, compaction) must flush explicitly.
+ */
+export async function flushAgentSession(ctx, session) {
+    const sessions = getOptionalService(ctx, 'sessions');
+    if (typeof sessions?.flush !== 'function')
+        return;
+    await sessions.flush(session);
+}
+/**
+ * Whether upstream DSH's built-in `agent-team` mode (`ctx.agentTeams`) is
+ * currently enabled on this root session alongside `@nanmicoder/dsh-agent-teams`.
+ */
+export function isOfficialAgentTeamEnabled(ctx, agent) {
+    if (agent === undefined)
+        return false;
+    const agentCtx = agent.ctx;
+    const official = (agentCtx?.get?.('agentTeams') ?? getOptionalService(ctx, 'agentTeams'));
+    if (typeof official?.isEnabled !== 'function')
+        return false;
+    try {
+        return official.isEnabled(agent) === true;
+    }
+    catch {
+        return false;
+    }
 }

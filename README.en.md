@@ -14,7 +14,7 @@
   <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
 </p>
 
-<p><b>3.0.1 · Personal DSH (DeepSeek Harness) plugin bundle: 6 self-built and adapted plugins in one pnpm workspace.</b></p>
+<p><b>3.1.0 · Personal DSH (DeepSeek Harness) plugin bundle: 5 self-built and adapted plugins in one pnpm workspace.</b></p>
 
 </div>
 
@@ -23,23 +23,23 @@
 
 ## ✨ Included Plugins (5-in-1)
 
-All 5 members are **3.0.1** and live under `packages/` in this repository. The aggregate itself is **3.0.1**, with exact dependency pins.
+All 5 members are **3.1.0** and live under `packages/` in this repository. The aggregate itself is **3.1.0**, with exact dependency pins.
 
 | Plugin | npm | Capabilities |
 | --- | --- | --- |
 | Approval Guide | `@fish-under-sea/dsh-approval-guide` | Chinese action, risk and rationale explanations for approval prompts; empty-input Send auto-continues. |
-| Settings Navigation | `@fish-under-sea/dsh-settings-nav-order` | Reorders and hides settings entries; orders the whole start-page command column with cross-machine restore; manages extension-command icons and localized titles. |
-| Usage Monitor | `@fish-under-sea/dsh-usage-fish` | Token usage by provider and model, balances, quotas, peak/off-peak cost estimates and a sidebar summary. |
+| Settings Navigation | `@fish-under-sea/dsh-settings-nav-order` | Reorders and hides settings entries; orders the whole start-page command column with local persistence; manages extension-command icons and localized titles. |
+| Usage Monitor | `@fish-under-sea/dsh-usage-fish` | Token usage by provider and model, balances, quotas, peak/off-peak cost estimates, Token Bank and a sidebar summary. |
 | Session Archive | `@fish-under-sea/dsh-session-archive-fish` | Central inventory, batch archive, guarded cascade deletion and automatic retention rules. |
-| AgentTeams | `@fish-under-sea/dsh-agent-teams-fish` | Natural-language teams, task DAGs, mailboxes, quality gates and repair rounds, durable recovery and vendor artwork. |
+| AgentTeams | `@fish-under-sea/dsh-agent-teams-fish` | Natural-language teams, task DAGs, global console & runtime controls, quality gates, durable recovery and vendor artwork. |
 
 ## 🚀 Quick Install
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.0.1
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.1.0
 ```
 
-Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; Host `>=0.2.2-rc.3` and not compatible with `0.3.0` prereleases. Every member retains its own Host compatibility declaration.
+Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; recommended Host `0.2.2-rc.5` (compatible with `>=0.2.2-rc.3 <0.3.0-0`, not compatible with `0.3.0` prereleases). Every member retains its own Host compatibility declaration.
 
 ### Optional: Install Jailbreak Separately
 
@@ -53,24 +53,24 @@ Its own `cordis.patch.yml` performs the host prompt rewrite; the bundle no longe
 
 ## 📖 What's New & Migration
 
-### What's New in 3.0.1
+### What's New in 3.1.0
 
-**3.0.1: five plugins retired, the bundle converges on six members (3.0.0 withdrawn after a publish incident).**
+**3.1.0: `dsh-ssh-fish` retired, bundle converges on 5 members, upstream synced and qualified against DSH `0.2.2-rc.5`.**
 
-- **Five plugins retired**: `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` were deleted from this repository and are no longer mounted by the bundle; all five are deprecated on npm and remain installable standalone.
-- **Six members remain**: Approval Guide, Settings Navigation, SSH Operations, Usage Monitor, Session Archive and AgentTeams; `cordis.patch.yml`, dependency pins, the lockfile and the release contract test converge with them.
-- **Settings Navigation follow-up**: the retired `companion` (Visual Companion) command left the factory defaults; `state.json` is still written, but the Git-sync cross-machine channel is gone (it was owned by the retired `dsh-git-sync`), so the file must be moved manually.
-- **Security side effect**: two open Issue #1 items disappear with the retirement (Skill Lens origin checks, Git Sync secret scan on pull); the SSH host-key verification gap remains.
-- **3.0.0 withdrawn**: during the 3.0.0 publish the `dsh-usage-fish` tarball was corrupt and its version stayed staged on the registry, while `dsh-agent-teams-fish` uploaded a corrupt artifact; the aggregate 3.0.0 pins both versions exactly, so installing it fails. 3.0.1 republishes all 7 packages and 3.0.0 is deprecated on npm.
-- **Unified versioning**: all 6 members and the aggregate share **3.0.1** with exact dependency pins.
+- **`dsh-ssh-fish` retired**: its source was removed from this repository and the bundle now ships **5 members** (`dsh-approval-guide`, `dsh-settings-nav-order`, `dsh-usage-fish`, `dsh-session-archive-fish`, `dsh-agent-teams-fish`); `dsh-ssh-fish` is deprecated on npm and remains installable standalone (**3.0.1 is the last aggregate release that included it**). The remaining Issue #1 SSH host-key verification gap is no longer exposed by the bundle.
+- **`dsh-web` forks synced to v0.4.21**: `dsh-usage-fish` and `dsh-session-archive-fish` sync with upstream [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) **v0.4.21** (including the `connection-trust` gate and latest fixes), updating shared presets `shared/tsdown.client.ts` and `shared/web-platform.ts` and rebuilding `lib/`.
+- **AgentTeams synced to v0.1.33**: `dsh-agent-teams-fish` syncs with upstream [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) **v0.1.33**, bringing the cross-workspace TeamConsole, live pause/resume/model-switch/message/reassign/compact/archive RuntimeControls and MemberInspector telemetry while keeping all 18-vendor Fish artwork and Enable AgentTeam switch takeover, synchronized with [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish).
+- **DSH `0.2.2-rc.5` baseline**: Workspace dev dependencies converge on `0.2.2-rc.5`, passing `doctor` cohort inspection and real-Harness mock-LLM E2E; `engines.dsh` stays `>=0.2.2-rc.3 <0.3.0-0` (rejecting `0.3.0` prereleases).
+- **Unified versioning**: All 5 members and the aggregate share **3.1.0** with exact dependency pins.
+
 ### Migrating & Coexistence
 
 - Back up `$DSH_HOME`, the profile manifest, patches, and any locally linked sources first.
-- **Five plugins retired in 3.0.1**: Reasoning Effort, Task Board, Skill Lens, Visual Companion and Git Sync are no longer bundled; their sources were deleted from this repository and the packages are deprecated on npm. Install them standalone if needed (their `engines.dsh` stays on the 0.2.2 line); **2.3.1 is the last aggregate release that shipped them**.
+- **Retired plugins**: `dsh-ssh-fish` retired in **3.1.0** (**3.0.1** was the last aggregate shipping it); `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` retired in **3.0.1** (**2.3.1** was the last aggregate shipping them). All six are removed from this repository and deprecated on npm while remaining installable at pinned versions.
 - **Git Graph & Jailbreak remain standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
-- **Deprecated releases**: Versions below `2.3.1` are deprecated on npm (2.3.0 ships four members without `lib/`); install `@fish-under-sea/dsh-fish@3.0.1` (3.0.0 is withdrawn) and manually clean up legacy standalone rows in the plugin manager before restarting.
-- **Stale profile rows**: After upgrading, remove the `visual-companion` and `ui-task-board` rows from your profile `cordis.patch.yml`; `$DSH_HOME/task-board/` and `$DSH_HOME/dsh-git-sync/` become orphaned data and are left untouched.
-- **Coexistence & data**: Do not enable upstream `dsh-web-all` alongside Fish rows. Data stays under `$DSH_HOME` or the workspace (SSH credentials may be stored in plain text and **host keys are not verified**; physical deletion is irreversible; schedules and team runs consume real model quota).
+- **Deprecated releases**: Versions below `2.3.1` and withdrawn `3.0.0` are deprecated on npm; install `@fish-under-sea/dsh-fish@3.1.0` and manually clean up legacy standalone rows in the plugin manager before restarting.
+- **Stale profile rows**: After upgrading, remove retired rows such as `visual-companion` and `ui-task-board` from your profile `cordis.patch.yml`; legacy `$DSH_HOME/task-board/`, `$DSH_HOME/dsh-git-sync/`, and `$DSH_HOME/dsh-ssh.json` data files are left untouched.
+- **Coexistence & data**: Do not enable upstream `dsh-web-all` alongside Fish rows. Data stays under `$DSH_HOME` or the workspace (physical deletion is irreversible; schedules and team runs consume real model quota).
 
 ## 🛠️ Development & Verification
 
@@ -84,14 +84,14 @@ pnpm -r --if-present test
 pnpm -r --if-present build
 ```
 
-The aggregate itself is an empty entry; `cordis.patch.yml` is the mount point. All 11 members live in `packages/` with `lib` committed and remain independently buildable and publishable.
+The aggregate itself is an empty entry; `cordis.patch.yml` is the mount point. All 5 members live in `packages/` with `lib` committed and remain independently buildable and publishable.
 
 ## 🤝 Attribution & License
 
 Fish-native plugins: Approval Guide, Settings Navigation. Fork sources:
 
-- [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) · Apache-2.0 (Git Graph retired upstream)
-- [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) · MIT
+- [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) · Apache-2.0 (Git Graph and SSH are no longer bundled)
+- [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) · MIT (dedicated repo: [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish))
 - [YuJunZhiXue/dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) · MIT (upstream of the standalone Jailbreak package)
 
 Original copyrights and each member's LICENSE/NOTICE are retained. The aggregate entry is licensed under **MIT**. Historical changes live in [CHANGELOG](CHANGELOG.en.md).

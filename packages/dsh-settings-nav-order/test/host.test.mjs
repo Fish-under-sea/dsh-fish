@@ -249,7 +249,7 @@ test('POST 落盘前把命令名洗干净：坏值丢弃、合法名字保留', 
   const written = JSON.parse(fs.readFileSync(host.statePath(home), 'utf8'));
   assert.deepEqual(written.commands, {
     enabled: true,
-    order: ['git', 'acp', 'agent-teams', 'companion', 'acp-cache'],
+    order: ['git', 'acp', 'agent-teams', 'acp-cache'],
   });
   assert.equal(JSON.stringify(written).includes('__proto__'), false);
   fs.rmSync(home, { recursive: true, force: true });

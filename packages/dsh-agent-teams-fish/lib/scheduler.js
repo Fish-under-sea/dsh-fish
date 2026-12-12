@@ -16,7 +16,7 @@ import { deliverToMember, steerCaptainReport } from "./members.js";
 import { nearestLiveLead } from "./lineage.js";
 import { appendTeamEvent, captainSessionOf } from "./events.js";
 import { isCurrentMail, mailboxPrompt } from "./mailbox.js";
-import { appendMailbox, createMessage, readMailbox, markMailboxDelivered, discardMailboxMessages, beginTaskAttempt, CAPTAIN_KEY, claimMailboxDelivery, findTeamByParticipant, invalidateTaskAttempt, readTeam, readPendingMailbox, releaseMailboxDelivery, unsatisfiedDependencies, withTeamLock, writeTeam, } from "./state.js";
+import { appendMailbox, createMessage, readMailbox, markMailboxDelivered, discardMailboxMessages, beginTaskAttempt, CAPTAIN_KEY, claimMailboxDelivery, findTeamByParticipant, invalidateTaskAttempt, isTeamSuspended, readTeam, readPendingMailbox, releaseMailboxDelivery, reviewAssigneeError, unsatisfiedDependencies, withTeamLock, writeTeam, } from "./state.js";
 import { contractStaleness, isVerdictKind, taskKindOf, verdictScopePatterns } from "./quality-gates.js";
 import { digestWorkspacePaths, snapshotWorkspacePaths } from "./artifacts.js";
 /** Per-dependency output cap in the assignment prompt. */
@@ -120,7 +120,8 @@ function ownedOpenTask(tasks, memberName) {
 function nextReadyTask(tasks, memberName) {
     const ready = tasks.filter(task => task.status === 'pending'
         && task.reassigning !== true
-        && unsatisfiedDependencies([...tasks], task.dependencies).length === 0);
+        && unsatisfiedDependencies([...tasks], task.dependencies).length === 0
+        && (task.kind !== 'review' || reviewAssigneeError(tasks, task.reviewedTaskId, memberName) === undefined));
     return ready.find(task => task.assignee === memberName)
         ?? ready.find(task => task.assignee === undefined);
 }
@@ -131,6 +132,7 @@ export function assignmentPrompt(ticket, stateDir, teamId, workOrderWarnings = [
     const protocol = ticket.profileProtocol?.trim() || '(none)';
     const executionPrompt = ticket.executionPrompt?.trim();
     const kind = ticket.kind?.trim() || 'work';
+    const progress = ticket.handoffProgress;
     const staleWorkOrder = workOrderWarnings.length === 0
         ? ''
         : `\nBefore you edit anything: this auto-generated work order was derived from a workspace that has since changed.\n${workOrderWarnings.map((warning) => `- ${warning}`).join('\n')}\nRe-read the cited files first, locate the code by content anchor rather than by any position, and report a blocker instead of editing a target that no longer exists.\n`;
@@ -168,7 +170,7 @@ ${executionPrompt}
 Completed dependency results:
 ${formatDependencyOutputs(ticket.dependencyOutputs)}
 
-Task: ${ticket.taskId}${seed} — ${ticket.subject}${description}
+Task: ${ticket.taskId}${seed} — ${ticket.subject}${description}${progress === undefined ? '' : `\n\nPrevious worker ${progress.from}, attempt ${progress.attempt}, reported this progress. Verify it before continuing:\n${progress.text}\n`}
 ${staleWorkOrder}${contract === '' ? '' : `\nContract:\n${contract}\n`}
 ${structuredCompletion}
 Attempt: ${ticket.attempt}
@@ -206,10 +208,18 @@ export function installTeamScheduler(ctx, config) {
         }
     };
     const runtime = {
+        clearParkedAttempt(memberId) {
+            if (memberId !== '')
+                parkedAttempts.delete(memberId);
+        },
+        parkAttempt(memberId, attemptId) {
+            if (memberId !== '' && attemptId !== '')
+                parkedAttempts.set(memberId, attemptId);
+        },
         async kickTeam(workspace, teamId, suppliedCaptain) {
             const stateRoot = stateRootOf(workspace, config);
             const team = await readTeam(stateRoot, teamId);
-            if (team === undefined || team.halted === true || team.phase === 'staged')
+            if (team === undefined || isTeamSuspended(team) || team.phase === 'staged')
                 return;
             const captain = liveCaptain(ctx, team.captainSessionId, suppliedCaptain);
             if (captain === undefined)
@@ -225,7 +235,7 @@ export function installTeamScheduler(ctx, config) {
             const queueKey = memberQueueKey(stateRoot, teamId, memberName);
             await serializeMember(queueKey, async () => {
                 let team = await readTeam(stateRoot, teamId);
-                if (team === undefined || team.halted === true || team.phase === 'staged')
+                if (team === undefined || isTeamSuspended(team) || team.phase === 'staged')
                     return;
                 const captain = liveCaptain(ctx, team.captainSessionId, suppliedCaptain);
                 if (captain === undefined)
@@ -261,7 +271,7 @@ export function installTeamScheduler(ctx, config) {
                 }
                 const ticket = await withTeamLock(teamLockKey(stateRoot, team.id), async () => {
                     const fresh = await readTeam(stateRoot, team.id);
-                    if (fresh === undefined || fresh.halted === true || fresh.phase === 'staged')
+                    if (fresh === undefined || isTeamSuspended(fresh) || fresh.phase === 'staged')
                         return undefined;
                     const currentMember = fresh.members.find(candidate => candidate.name === memberName && candidate.status !== 'removed');
                     if (currentMember === undefined || !isMemberAvailable(ctx, currentMember))
@@ -321,6 +331,7 @@ export function installTeamScheduler(ctx, config) {
                         attempt: task.attempt ?? 1,
                         attemptId,
                         previousAssignee,
+                        ...task.handoffProgress?.to === currentMember.name ? { handoffProgress: task.handoffProgress } : {},
                         recoveredOwned: recoverOwned,
                         ...previousResult === undefined ? {} : { previousResult },
                         ...previousStatus === undefined ? {} : { previousStatus },
@@ -401,7 +412,7 @@ export function installTeamScheduler(ctx, config) {
             const fresh = await readTeam(stateRoot, teamId);
             const current = fresh?.members.find(candidate => candidate.id === agent.id && candidate.status !== 'removed');
             if (fresh === undefined || current === undefined || current.status !== 'idle'
-                || fresh.halted === true || fresh.phase === 'staged' || current.stopping === true)
+                || isTeamSuspended(fresh) || fresh.phase === 'staged' || current.stopping === true)
                 return;
             const owned = ownedOpenTask(fresh.tasks, current.name);
             if (owned?.attemptId === undefined || owned.attemptId !== parkedAttempts.get(agent.id)
@@ -464,7 +475,7 @@ export function installTeamScheduler(ctx, config) {
             let requeued = false;
             await withTeamLock(teamLockKey(stateRoot, located.id), async () => {
                 const fresh = await readTeam(stateRoot, located.id);
-                if (fresh === undefined || fresh.captainSessionId !== agent.id)
+                if (fresh === undefined || fresh.captainSessionId !== agent.id || isTeamSuspended(fresh))
                     return;
                 for (const task of fresh.tasks) {
                     if (task.assignee !== CAPTAIN_KEY
@@ -501,6 +512,12 @@ export function installTeamScheduler(ctx, config) {
                     parkedAttempts.delete(agent.id);
                 else
                     parkedAttempts.set(agent.id, owned.attemptId);
+            }
+            if (next === 'working' && current.lastError !== undefined) {
+                delete current.lastError;
+                current.status = next;
+                await writeTeam(stateRoot, fresh);
+                return;
             }
             if (current.status === next)
                 return;

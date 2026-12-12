@@ -10,16 +10,16 @@ const pkg = JSON.parse(text('package.json'))
 const hasWorkflows = existsSync(new URL('../.github/workflows/publish.yml', import.meta.url))
   && existsSync(new URL('../.github/workflows/verify.yml', import.meta.url))
 
-test('2.0.0 release uses the Fish scope throughout the install contract', () => {
+test('release uses the Fish scope throughout the install contract', () => {
   assert.equal(pkg.name, '@fish-under-sea/dsh-agent-teams-fish')
-  assert.equal(pkg.version, '2.0.0')
+  assert.match(pkg.version, /^\d+\.\d+\.\d+/)
   assert.ok(text('cordis.patch.yml').includes("name: '@fish-under-sea/dsh-agent-teams-fish'"))
   assert.ok(text('scripts/doctor.mjs').includes("locatePackage('@fish-under-sea/dsh-agent-teams-fish'"))
 })
 
-test('both public READMEs document the scoped 2.0.0 install', () => {
+test('both public READMEs document the scoped install at the current version', () => {
   for (const file of ['README.md', 'README.en.md']) {
-    assert.ok(text(file).includes('@fish-under-sea/dsh-agent-teams-fish@2.0.0'), file)
+    assert.ok(text(file).includes(`@fish-under-sea/dsh-agent-teams-fish@${pkg.version}`), file)
   }
 })
 
