@@ -4,6 +4,11 @@
 
 ---
 
+## 3.0.1（2026-12-12）
+
+- **撤回 3.0.0 并重发**：3.0.0 发布过程中 `dsh-usage-fish` 的 tarball 损坏、版本卡在 registry 暂存队列（无法重发同版本），`dsh-agent-teams-fish` 上传了损坏产物被拒收；而聚合包 3.0.0 精确依赖这两个版本，安装即失败。3.0.1 重新发布全部 7 个包，3.0.0 已在 npm 标记 deprecated。
+- **内容与 3.0.0 相同**：退役 5 个插件、聚合收敛为 6 个成员、设置导航排序连带清理、根开发依赖补齐，均已包含。
+- **版本**：六个成员与聚合包统一升至 **3.0.1**，依赖逐项精确固定。
 ## 3.0.0（2026-12-12）
 
 - **退役 5 个插件**：`dsh-better-reasoning-effort-fish`（Issue #2）、`dsh-client-ui-task-board-fish`、`dsh-skill-lens-fish`、`dsh-visual-companion`、`dsh-git-sync` 的源码已从本仓库删除，聚合包不再挂载；这 5 个包在 npm 上标记 deprecated，仍可单独安装（`engines.dsh` 为 0.2.2 线）。2.3.1 是最后一个包含它们的聚合版本。

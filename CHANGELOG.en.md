@@ -4,6 +4,11 @@
 
 ---
 
+## 3.0.1 (2026-12-12)
+
+- **3.0.0 withdrawn and republished**: during the 3.0.0 publish the `dsh-usage-fish` tarball was corrupt and its version stayed staged on the registry (it cannot be republished), while `dsh-agent-teams-fish` uploaded a corrupt artifact that was rejected; the aggregate 3.0.0 pins both versions exactly, so installing it fails. 3.0.1 republishes all 7 packages and 3.0.0 is deprecated on npm.
+- **Same content as 3.0.0**: the five retirements, the six-member bundle, the Settings Navigation follow-up and the root dev dependencies are all included.
+- **Version**: all six members and the aggregate are bumped to **3.0.1** with exact dependency pins.
 ## 3.0.0 (2026-12-12)
 
 - **Five plugins retired**: `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` were deleted from this repository and are no longer mounted by the bundle; all five are deprecated on npm and remain installable standalone (their `engines.dsh` stays on the 0.2.2 line). 2.3.1 is the last aggregate release that shipped them.

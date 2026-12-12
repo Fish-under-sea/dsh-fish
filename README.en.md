@@ -14,7 +14,7 @@
   <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
 </p>
 
-<p><b>3.0.0 · Personal DSH (DeepSeek Harness) plugin bundle: 6 self-built and adapted plugins in one pnpm workspace.</b></p>
+<p><b>3.0.1 · Personal DSH (DeepSeek Harness) plugin bundle: 6 self-built and adapted plugins in one pnpm workspace.</b></p>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 ## ✨ Included Plugins (6-in-1)
 
-All 6 members are **3.0.0** and live under `packages/` in this repository. The aggregate itself is **3.0.0**, with exact dependency pins.
+All 6 members are **3.0.1** and live under `packages/` in this repository. The aggregate itself is **3.0.1**, with exact dependency pins.
 
 | Plugin | npm | Capabilities |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ All 6 members are **3.0.0** and live under `packages/` in this repository. The a
 ## 🚀 Quick Install
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.0.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.0.1
 ```
 
 Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `>=24.9`; Host `>=0.2.2-rc.3` and not compatible with `0.3.0` prereleases. Every member retains its own Host compatibility declaration.
@@ -54,21 +54,22 @@ Its own `cordis.patch.yml` performs the host prompt rewrite; the bundle no longe
 
 ## 📖 What's New & Migration
 
-### What's New in 3.0.0
+### What's New in 3.0.1
 
-**3.0.0: five plugins retired, the bundle converges on six members.**
+**3.0.1: five plugins retired, the bundle converges on six members (3.0.0 withdrawn after a publish incident).**
 
 - **Five plugins retired**: `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` were deleted from this repository and are no longer mounted by the bundle; all five are deprecated on npm and remain installable standalone.
 - **Six members remain**: Approval Guide, Settings Navigation, SSH Operations, Usage Monitor, Session Archive and AgentTeams; `cordis.patch.yml`, dependency pins, the lockfile and the release contract test converge with them.
 - **Settings Navigation follow-up**: the retired `companion` (Visual Companion) command left the factory defaults; `state.json` is still written, but the Git-sync cross-machine channel is gone (it was owned by the retired `dsh-git-sync`), so the file must be moved manually.
 - **Security side effect**: two open Issue #1 items disappear with the retirement (Skill Lens origin checks, Git Sync secret scan on pull); the SSH host-key verification gap remains.
-- **Unified versioning**: all 6 members and the aggregate share **3.0.0** with exact dependency pins.
+- **3.0.0 withdrawn**: during the 3.0.0 publish the `dsh-usage-fish` tarball was corrupt and its version stayed staged on the registry, while `dsh-agent-teams-fish` uploaded a corrupt artifact; the aggregate 3.0.0 pins both versions exactly, so installing it fails. 3.0.1 republishes all 7 packages and 3.0.0 is deprecated on npm.
+- **Unified versioning**: all 6 members and the aggregate share **3.0.1** with exact dependency pins.
 ### Migrating & Coexistence
 
 - Back up `$DSH_HOME`, the profile manifest, patches, and any locally linked sources first.
-- **Five plugins retired in 3.0.0**: Reasoning Effort, Task Board, Skill Lens, Visual Companion and Git Sync are no longer bundled; their sources were deleted from this repository and the packages are deprecated on npm. Install them standalone if needed (their `engines.dsh` stays on the 0.2.2 line); **2.3.1 is the last aggregate release that shipped them**.
+- **Five plugins retired in 3.0.1**: Reasoning Effort, Task Board, Skill Lens, Visual Companion and Git Sync are no longer bundled; their sources were deleted from this repository and the packages are deprecated on npm. Install them standalone if needed (their `engines.dsh` stays on the 0.2.2 line); **2.3.1 is the last aggregate release that shipped them**.
 - **Git Graph & Jailbreak remain standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
-- **Deprecated releases**: Versions below `2.3.1` are deprecated on npm (2.3.0 ships four members without `lib/`); install `@fish-under-sea/dsh-fish@3.0.0` and manually clean up legacy standalone rows in the plugin manager before restarting.
+- **Deprecated releases**: Versions below `2.3.1` are deprecated on npm (2.3.0 ships four members without `lib/`); install `@fish-under-sea/dsh-fish@3.0.1` (3.0.0 is withdrawn) and manually clean up legacy standalone rows in the plugin manager before restarting.
 - **Stale profile rows**: After upgrading, remove the `visual-companion` and `ui-task-board` rows from your profile `cordis.patch.yml`; `$DSH_HOME/task-board/` and `$DSH_HOME/dsh-git-sync/` become orphaned data and are left untouched.
 - **Coexistence & data**: Do not enable upstream `dsh-web-all` alongside Fish rows. Data stays under `$DSH_HOME` or the workspace (SSH credentials may be stored in plain text and **host keys are not verified**; physical deletion is irreversible; schedules and team runs consume real model quota).
 

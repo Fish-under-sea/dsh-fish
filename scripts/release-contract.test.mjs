@@ -11,7 +11,7 @@ const require = createRequire(new URL('package.json', root))
 const { parse } = require('yaml')
 
 // 3.0.0 起六个成员全部在本仓库内，聚合包与成员统一版本。
-const MEMBER_VERSION = '3.0.0'
+const MEMBER_VERSION = '3.0.1'
 const workspaceMembers = [
   'dsh-approval-guide', 'dsh-session-archive-fish', 'dsh-settings-nav-order',
   'dsh-ssh-fish', 'dsh-usage-fish', 'dsh-agent-teams-fish',
@@ -24,7 +24,7 @@ const parsePatch = path => parse(readFileSync(new URL(path, root), 'utf8'), {
 
 test('aggregate pins exactly six scoped members at their published version', () => {
   const pkg = json('package.json')
-  assert.equal(pkg.version, '3.0.0')
+  assert.equal(pkg.version, '3.0.1')
   assert.equal(pkg.publishConfig.access, 'public')
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [...members].sort())
   for (const [name, version] of Object.entries(pkg.dependencies)) {

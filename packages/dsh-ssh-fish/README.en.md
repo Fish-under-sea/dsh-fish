@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-ssh-fish
 
-**3.0.0 · SSH Operations**
+**3.0.1 · SSH Operations**
 
 Run commands and transfer files on remote hosts.
 
@@ -13,10 +13,10 @@ Host inventory, pooled connections, persistent Web PTY terminals, SFTP, loopback
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-ssh-fish@3.0.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-ssh-fish@3.0.1
 ```
 
-Also included in `@fish-under-sea/dsh-fish@3.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@3.0.1`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
