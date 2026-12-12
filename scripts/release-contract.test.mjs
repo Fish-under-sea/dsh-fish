@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { collectPackFiles } from './lib/pack-files.mjs'
 
 const root = new URL('../', import.meta.url)
 const json = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
@@ -101,4 +103,27 @@ test('GitHub workflow only publishes tags without lifecycle checks', () => {
   assert.deepEqual(Object.keys(workflow.on), ['push'])
   assert.deepEqual(Object.keys(workflow.on.push), ['tags'])
   assert.ok(text.includes('npm pack --ignore-scripts'))
+})
+
+/** Every concrete file an `exports` map resolves to, as repo-relative paths. */
+const exportTargets = value => {
+  if (typeof value === 'string') return value.includes('*') ? [] : [value.replace(/^\.\//, '')]
+  if (value === null || typeof value !== 'object') return []
+  return Object.values(value).flatMap(exportTargets)
+}
+
+test('every member stages the files its main and exports resolve to', () => {
+  for (const name of workspaceMembers) {
+    const directory = name.split('/')[1]
+    const pkg = json(`packages/${directory}/package.json`)
+    const staged = collectPackFiles(fileURLToPath(new URL(`packages/${directory}/`, root)), pkg)
+    const targets = new Set([
+      ...(typeof pkg.main === 'string' ? [pkg.main.replace(/^\.\//, '')] : []),
+      ...exportTargets(pkg.exports),
+    ])
+    assert.ok(targets.size > 0, `${directory} 未声明任何入口文件`)
+    for (const target of targets) {
+      assert.ok(staged.has(target), `${directory} 的 files 未包含入口文件 ${target}`)
+    }
+  }
 })

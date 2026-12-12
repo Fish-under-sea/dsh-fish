@@ -9,11 +9,12 @@
  *
  * Usage: node scripts/pack-tarball.mjs <package-dir> <out.tgz>
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import zlib from 'node:zlib'
+import { collectPackFiles } from './lib/pack-files.mjs'
 
 const [packageDir, outFile] = process.argv.slice(2)
 if (packageDir === undefined || outFile === undefined) {
@@ -24,37 +25,7 @@ if (packageDir === undefined || outFile === undefined) {
 const root = resolve(packageDir)
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-/** Expand one `files` entry into absolute source paths. */
-function expand(entry) {
-  const literal = join(root, entry)
-  if (existsSync(literal)) {
-    const stat = statSync(literal)
-    if (stat.isFile()) return [entry]
-    const found = []
-    const walk = (relative) => {
-      for (const child of readdirSync(join(root, relative), { withFileTypes: true })) {
-        const next = `${relative}/${child.name}`
-        if (child.isDirectory()) walk(next)
-        else if (child.isFile()) found.push(next)
-      }
-    }
-    walk(entry)
-    return found
-  }
-  if (!entry.includes('*')) return []
-  // Single-segment wildcard such as `docs/*.svg`.
-  const dir = dirname(entry)
-  const pattern = new RegExp(`^${entry.split('/').pop().replace(/[.]/g, '\\.').replace(/\*/g, '[^/]*')}$`)
-  if (!existsSync(join(root, dir))) return []
-  return readdirSync(join(root, dir), { withFileTypes: true })
-    .filter(child => child.isFile() && pattern.test(child.name))
-    .map(child => `${dir}/${child.name}`)
-}
-
-const files = new Set(['package.json'])
-for (const entry of manifest.files ?? []) {
-  for (const file of expand(entry)) files.add(file)
-}
+const files = collectPackFiles(root, manifest)
 
 const stageRoot = mkdtempSync(join(tmpdir(), 'dsh-pack-'))
 const stagePackage = join(stageRoot, 'package')
