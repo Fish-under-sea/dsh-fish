@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-settings-nav-order
 
-**3.1.0 · Settings Navigation and Command Menu Order**
+**4.0.0 · Settings Navigation and Command Menu Order**
 
 Reorders settings navigation and the slash-command menu.
 
@@ -23,10 +23,10 @@ The `acp` and `acp-cache` descriptions also follow the Chinese or English interf
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@3.1.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@4.0.0
 ```
 
-Also included in `@fish-under-sea/dsh-fish@3.1.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@4.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
@@ -36,10 +36,10 @@ State is stored in `$DSH_HOME/dsh-settings-nav-order/state.json` with browser-lo
 
 Hiding a section does not disable its plugin.
 
-Node requirement: `>=24.9`. Host compatibility follows this package manifest; the aggregate does not override Host checks.
+Node requirement: `^24.22.3 || >=26.13.1`. Host compatibility follows this package manifest; the aggregate does not override Host checks.
 
 ## Maintenance and Attribution
 
-3.1.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
+4.0.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
 
 Fish-native plugin. License: MIT.

@@ -1,9 +1,3 @@
-/**
- * Browser-side store for the session-archive section: inventory, filters,
- * selection (as an id array — store drafts are plain data), batch progress,
- * preview lifecycle, and the delete-confirmation state.
- * @module @fish-under-sea/dsh-session-archive-fish/client/archive-store
- */
 import type { EngineStoreHandle, EngineStoreInstance } from '@deepseek-ai/dsh-client-store';
 import type { ArchiveSessionRow, AutoPreviewView, InventoryView, OpResult, SessionPreviewView } from '../core/types.ts';
 import { type FilterState, type SortDir, type SortKey } from '../core/selection.ts';
@@ -24,14 +18,11 @@ export interface PreviewState {
     error?: string;
 }
 export interface ConfirmDeleteState {
-    /** Direct ids the user confirmed. */
     ids: string[];
-    /** Plan computed from the current client-side inventory snapshot. */
     total: number;
     descendants: number;
     skippedProtected: number;
     totalBytes: number;
-    /** Extra confirmation checkbox required (select-all or large deletes). */
     strong: boolean;
 }
 export interface ArchiveUiState {
@@ -41,7 +32,6 @@ export interface ArchiveUiState {
     filter: FilterState;
     sortKey: SortKey;
     sortDir: SortDir;
-    /** Current page (0-based) over the filtered rows; PAGE_SIZE rows per page. */
     page: number;
     selection: string[];
     batch: BatchProgress | null;
@@ -69,5 +59,4 @@ export type ArchiveUiActions = {
 };
 export declare function createArchiveStore(): EngineStoreHandle<ArchiveUiState, ArchiveUiActions>;
 export type ArchiveStoreInstance = EngineStoreInstance<ArchiveUiState, ArchiveUiActions>;
-/** Row lookup helper for controllers and dialogs. */
 export declare function rowMap(rows: readonly ArchiveSessionRow[]): Map<string, ArchiveSessionRow>;

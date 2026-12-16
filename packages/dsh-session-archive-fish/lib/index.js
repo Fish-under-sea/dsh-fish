@@ -1,65 +1,24 @@
 import z from "@deepseek-ai/schemastery";
-import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { isAbsolute as isAbsolute$1, join as join$1 } from "node:path/posix";
 //#region src/mount-once.ts
 /**
-* Host single-instance guard shared by the plugin family. The family bundle
-* (dsh-web-all / dsh-skins) namespaces every child row id (web-ui-*), so
-* the loader accepts a standalone install of the same package side by side;
-* without this guard the second instance would still re-register the same
-* webserver routes, tools, settings namespaces, and system-prompt sections
-* and fail the boot. mountOnce makes a mount of an already-mounted package a
-* no-op for as long as the first instance lives (the browser half is already
-* deduped by package name in the client module host).
-*
-* A no-op is only safe while the holder is ALIVE. The holder can be disposed
-* long after the refused mount ran its course: the Host reloads a profile by
-* creating the new loader entries before the old ones are torn down (a
-* plugin-manager enable/disable/install write, a settings-driven row reload,
-* HMR), so the new aggregate shell entry mounts its family plugin while the
-* previous entry still owns the name. Dropping that refused mount lost the
-* plugin for good - the previous entry then disposed its own mount, releasing
-* the name with nobody left to take it, and the family row stayed listed as
-* active while its host routes 404ed (the task-board panel showed
-* "board.hostError.notMounted", no degraded record appeared, and only a Host
-* restart recovered it).
-*
-* The refused mount is therefore QUEUED, not dropped, and replayed the moment
-* the holder releases the name - if the waiting fiber is still alive then. The
-* single-instance guarantee is unchanged: exactly one mount is live per
-* package name, and the replay re-enters the guard so a later mount still
-* dedupes against it.
-*
-* The registry rides a global symbol so two module instances of the same
-* package (npm copy vs repository link) still share one verdict. That symbol
-* is a CROSS-REPOSITORY contract, not this file's private state: the four
-* satellite packages (dsh-skins / dsh-pet / dsh-presets /
-* dsh-community-plugins) are separate repositories carrying their own copy of
-* this guard, rebuilt on their own schedule, so the value under `MOUNTED`
-* must keep the shape every published copy reads (a `Set` of package names
-* with `has`/`add`/`delete`). The wait queues this guard added therefore live
-* under their own additive key, and the registry reads back a `Set` even when
-* some other build left a different value there. Changing `MOUNTED`'s shape
-* in place broke that contract once: a satellite's legacy copy created a
-* `Set`, the family's new copy read it as a `Map`, and every family row
-* mounted after it failed with "claims.get is not a function".
-*
-* cordis `ctx.effect` runs its callback immediately and treats the callback's
-* return value as the fiber disposer, so the unmarker is returned, not run.
+* Keeps one live mount per package while preserving a mount refused during an overlapping reload.
+* A refused live fiber waits for the holder and replays unless its own fiber disposes first.
+* MOUNTED is a cross-repository Set contract; WAITERS is additive and tolerates foreign MOUNTED values.
+* Global symbols let npm and linked copies share one verdict.
 */
-/** Published cross-repository contract: package names currently mounted. */
+/** Cross-repository contract: package names currently mounted; the value must remain a Set. */
 const MOUNTED = Symbol.for("dsh-web.mounted-plugins");
-/** Additive key this guard owns: refused mounts waiting for the name. */
+/** Additive key for mounts waiting on a live holder. */
 const WAITERS = Symbol.for("dsh-web.mounted-plugins.waiters");
 /**
-* The shared name registry, always a `Set` whatever another build stored here:
-* a foreign value (an interim shape, a hand-written global) must not take every
-* family plugin down with it.
-* @returns the process-wide set of mounted package names.
+* Repairs a foreign MOUNTED value to a Set so an incompatible build cannot break every family mount.
 */
 function mountedSet() {
 	const registry = globalThis;
@@ -69,20 +28,11 @@ function mountedSet() {
 	registry[MOUNTED] = created;
 	return created;
 }
-/** Queue per package name for mounts refused while a holder was alive. */
 function mountWaiters() {
 	const registry = globalThis;
 	return registry[WAITERS] ??= /* @__PURE__ */ new Map();
 }
-/**
-* Wrap a cordis plugin apply so the package runs at most once per process.
-* The first mount registers normally and releases the name when its fiber
-* disposes; a mount refused while that name is held waits for the release and
-* then runs, unless its own fiber disposes first.
-* @param packageName - npm package identity shared by every install source.
-* @param fn - the original plugin apply.
-* @returns an apply of the same shape.
-*/
+/** Wraps apply so one package name is live at a time; refused mounts wait for release unless their fiber disposes first. */
 function mountOnce(packageName, fn) {
 	const mount = (...args) => {
 		const mounted = mountedSet();
@@ -94,39 +44,48 @@ function mountOnce(packageName, fn) {
 			const pending = { run: () => {
 				if (alive) mount(...args);
 			} };
+			queue.push(pending);
+			waiters.set(packageName, queue);
 			ctx?.effect?.(() => () => {
 				alive = false;
 				const index = queue.indexOf(pending);
 				if (index >= 0) queue.splice(index, 1);
 			});
-			queue.push(pending);
-			waiters.set(packageName, queue);
+			if (!alive) {
+				const index = queue.indexOf(pending);
+				if (index >= 0) queue.splice(index, 1);
+			}
 			return;
 		}
 		mounted.add(packageName);
-		ctx?.effect?.(() => () => {
+		let released = false;
+		const release = () => {
+			if (released) return;
+			released = true;
 			mounted.delete(packageName);
 			const waiters = mountWaiters();
 			const queue = waiters.get(packageName);
 			if (queue === void 0) return;
 			waiters.delete(packageName);
 			for (const waiter of queue.splice(0)) queueMicrotask(() => {
-				waiter.run();
+				try {
+					waiter.run();
+				} catch {}
 			});
-		});
-		return fn(...args);
+		};
+		try {
+			ctx?.effect?.(() => release);
+			return fn(...args);
+		} catch (error) {
+			release();
+			throw error;
+		}
 	};
 	return mount;
 }
 //#endregion
 //#region src/core/auto-rules.ts
 const DAY_MS = 864e5;
-/**
-* Sessions eligible for auto-archive: unarchived, reliable last activity,
-* inactive longer than the threshold, and not protected. Blank sessions are
-* eligible (archiving hides an empty session without destroying anything);
-* the current and running sessions are protected upstream of this predicate.
-*/
 function autoArchiveCandidates(rows, options) {
 	const threshold = options.days * DAY_MS;
 	const candidates = [];
@@ -143,13 +102,6 @@ function autoArchiveCandidates(rows, options) {
 	candidates.sort((a, b) => a.lastActivityAt - b.lastActivityAt);
 	return candidates;
 }
-/**
-* Sessions eligible for auto-delete BEFORE family-cascade planning: archived
-* with a KNOWN archive time, older than the retention threshold, and archived
-* strictly before this run started (a session archived by the same tick is
-* never deleted in that tick). Unknown archive times are excluded here, so
-* pre-plugin historical archives can only ever leave through a manual delete.
-*/
 function autoDeleteSeedCandidates(rows, options) {
 	const threshold = options.retainDays * DAY_MS;
 	const candidates = [];
@@ -169,7 +121,6 @@ function autoDeleteSeedCandidates(rows, options) {
 }
 //#endregion
 //#region src/core/cascade.ts
-/** All descendants of one id via the `childIds` edges (excluding the id itself). */
 function descendantsOf(rows, id) {
 	const childIds = /* @__PURE__ */ new Map();
 	for (const row of rows) childIds.set(row.id, row.childIds);
@@ -201,7 +152,6 @@ function planDelete(rows, directIds, protectedReason) {
 	const skippedIds = /* @__PURE__ */ new Set();
 	const directSet = new Set(directIds);
 	const seenDirect = /* @__PURE__ */ new Set();
-	/** Record one skip once: an id reachable through several families stays single. */
 	const pushSkipped = (entry) => {
 		if (skippedIds.has(entry.id)) return;
 		skippedIds.add(entry.id);
@@ -259,22 +209,11 @@ function planDelete(rows, directIds, protectedReason) {
 }
 //#endregion
 //#region src/core/config.ts
-/**
-* Read one activation field's current value. A volatile reference is read at
-* call time, so the caller always sees the latest committed value.
-*/
 function readConfigField(field) {
 	if (field === void 0) return void 0;
 	const ref = field;
 	return typeof ref.get === "function" ? ref.get() : field;
 }
-/**
-* Read the effective settings of one activation. The 0.1.7 model keeps no
-* separate settings document: the plugin's own Config is what the Host serves
-* and what the row is activated with, so this is the only settings source.
-* @param config - the config the Host passed to the activation.
-* @returns the raw field values, defaults left to {@link resolveAutoConfig}.
-*/
 function readArchiveConfig(config) {
 	return {
 		enabled: readConfigField(config?.enabled),
@@ -298,18 +237,12 @@ const DEFAULT_AUTO_CONFIG = {
 	recordManualArchive: false,
 	checkIntervalMin: 60
 };
-/** Validate one day-threshold field; returns the rounded value or undefined when invalid. */
 function validateDays(value, min, max) {
 	if (typeof value !== "number" || !Number.isFinite(value)) return void 0;
 	const rounded = Math.round(value);
 	if (rounded < min || rounded > max) return void 0;
 	return rounded;
 }
-/**
-* Coerce a raw config into resolved values. Invalid or out-of-range fields
-* fall back to defaults — the settings UI validates before saving, and this
-* guards profile-patch hand-written values.
-*/
 function resolveAutoConfig(config) {
 	const days = validateDays(config?.autoArchiveDays, 1, AUTO_ARCHIVE_DAYS_MAX);
 	const retain = validateDays(config?.autoDeleteDays, 1, AUTO_DELETE_DAYS_MAX);
@@ -326,13 +259,17 @@ function resolveAutoConfig(config) {
 }
 //#endregion
 //#region src/host/session-files.ts
+const OFFICIAL_SQLITE_SEGMENTS_DIR = ".segments";
 /**
-* Session storage file layer: legacy jsonl.zstd directory discovery, segment
-* matching, path-safety checks, size accounting, and session-rdb sqlite row
-* deletion. The physical-delete boundary — every path removal here is
-* validated to stay inside the sessions root and never follows symlinks out.
-* @module @fish-under-sea/dsh-session-archive-fish/host/session-files
+* All supported official `@deepseek-ai/dsh-session-persistence-sqlite` schema
+* versions: v1 (frame layout, `traces.trace_uuid`), v2 (event-row layout,
+* `sessions.session_id`), and v3 (event-row + cold archives, `sessions.session_id`).
 */
+const OFFICIAL_SQLITE_USER_VERSIONS = /* @__PURE__ */ new Set([
+	1,
+	2,
+	3
+]);
 /**
 * Canonical session id for one segment dir name. DSH persistence keys the
 * segment off the session id: a `session-<uuid>` id lands as segment
@@ -352,17 +289,17 @@ function dirSize(path) {
 		return 0;
 	}
 	for (const entry of entries) try {
-		const stat = statSync(join(path, entry));
-		if (stat.isDirectory()) total += dirSize(join(path, entry));
+		const entryPath = join(path, entry);
+		const stat = lstatSync(entryPath);
+		if (stat.isSymbolicLink()) continue;
+		if (stat.isDirectory()) total += dirSize(entryPath);
 		else total += stat.size;
 	} catch {}
 	return total;
 }
-/** True when `child` is `root` itself or lies under it (realpath-ed, lexical). */
 function isInside(root, child) {
 	return relativeWithin(root, child) !== void 0;
 }
-/** Lexical relative path of `child` under `root`, or undefined when outside. */
 function relativeWithin(root, child) {
 	const rootAbs = resolve(root);
 	const childAbs = resolve(child);
@@ -370,12 +307,6 @@ function relativeWithin(root, child) {
 	if (!childAbs.startsWith(rootAbs + sep)) return void 0;
 	return childAbs.slice(rootAbs.length + 1);
 }
-/**
-* Scan the sessions root once and index every session dir. A session dir is
-* any directory under `<sessionsRoot>/<project>/` (the project key dirs are
-* the cwd-encoded ones). Symlinks are never followed into the index: a link
-* under the sessions root pointing outside is recorded as unreadable instead.
-*/
 function indexSessionDirs(sessionsRoot) {
 	const index = {
 		byId: /* @__PURE__ */ new Map(),
@@ -396,6 +327,7 @@ function indexSessionDirs(sessionsRoot) {
 		return index;
 	}
 	for (const project of projectDirs) {
+		if (project === ".segments") continue;
 		const projectPath = join(sessionsRoot, project);
 		let entries;
 		try {
@@ -431,11 +363,50 @@ function indexSessionDirs(sessionsRoot) {
 	}
 	return index;
 }
-/** The session-rdb sqlite locations DSH/dsh-perf use, most likely first. */
 function rdbDbPaths(dshHome) {
 	return [join(dshHome, "sessions", "sessions.sqlite"), join(dshHome, "sessions.sqlite")];
 }
-/** The session-rdb fingerprint: application_id + user_version (dsh-perf contract). */
+function officialSqliteDbPath(dshHome) {
+	return join(dshHome, "sessions", OFFICIAL_SQLITE_SEGMENTS_DIR, "sessions.sqlite");
+}
+function officialSqliteSchemaVersion(db) {
+	const appId = db.prepare("pragma application_id").get();
+	const userVersion = db.prepare("pragma user_version").get();
+	if (appId?.application_id !== 1146310723) return void 0;
+	if (typeof userVersion?.user_version !== "number") return void 0;
+	return OFFICIAL_SQLITE_USER_VERSIONS.has(userVersion.user_version) ? userVersion.user_version : void 0;
+}
+function readOfficialSqliteSessionIds(dbPath) {
+	const ids = /* @__PURE__ */ new Set();
+	if (!existsSync(dbPath)) return ids;
+	try {
+		const db = new DatabaseSync(dbPath, { readOnly: true });
+		try {
+			const schemaVersion = officialSqliteSchemaVersion(db);
+			if (schemaVersion === void 0) return ids;
+			if (schemaVersion >= 2) {
+				const rows = db.prepare("select session_id from sessions").all();
+				for (const row of rows) if (typeof row.session_id === "string" && row.session_id.length > 0) ids.add(canonicalSessionId(row.session_id));
+			} else {
+				const rows = db.prepare("select trace_uuid from traces").all();
+				for (const row of rows) if (typeof row.trace_uuid === "string" && row.trace_uuid.length > 0) ids.add(canonicalSessionId(row.trace_uuid));
+			}
+		} finally {
+			db.close();
+		}
+	} catch {}
+	return ids;
+}
+function hasOfficialSqliteMarker(dshHome, id, nativeId) {
+	const dir = join(dshHome, "sessions", OFFICIAL_SQLITE_SEGMENTS_DIR);
+	if (!existsSync(dir)) return false;
+	const canonical = canonicalSessionId(id);
+	const bare = canonical.startsWith("session-") ? canonical.slice(8) : canonical;
+	const spellings = /* @__PURE__ */ new Set([canonical, bare]);
+	if (nativeId !== void 0 && nativeId.length > 0) spellings.add(nativeId);
+	for (const spelling of spellings) if (existsSync(join(dir, `${createHash("sha256").update(spelling).digest("hex")}.json`))) return true;
+	return false;
+}
 function isSessionRdb(dbPath) {
 	if (!existsSync(dbPath)) return false;
 	try {
@@ -451,11 +422,6 @@ function isSessionRdb(dbPath) {
 		return false;
 	}
 }
-/**
-* Delete one session's rows from a session-rdb store. FK cascades remove the
-* event tables; returns true when a row was deleted, false when the session
-* was absent. Throws on storage errors (the caller converts to a failure).
-*/
 function deleteRdbSession(dbPath, id) {
 	const db = new DatabaseSync(dbPath);
 	try {
@@ -484,7 +450,7 @@ function deleteRdbSession(dbPath, id) {
 function removeSessionDir(dirPath, sessionsRoot) {
 	const rootReal = realpathSync(sessionsRoot);
 	const real = realpathSync(dirPath);
-	if (!isInside(rootReal, real)) throw new Error(`refusing to remove '${dirPath}': outside the sessions root`);
+	if (real === rootReal || !isInside(rootReal, real)) throw new Error(`refusing to remove '${dirPath}': outside the sessions root`);
 	rmSync(real, {
 		recursive: true,
 		force: false
@@ -492,21 +458,6 @@ function removeSessionDir(dirPath, sessionsRoot) {
 }
 //#endregion
 //#region src/host/inventory.ts
-/**
-* Inventory assembly: one pass over the authoritative session feed (host
-* SessionController — cold sessions included, agents never activated), the
-* workspace registry (membership + archive set), the projection-cache index
-* plus per-session projection-cache files (titles, creation facts — the
-* index only covers recent sessions), the on-disk session directories
-* (sizes, sessions missing from the feed), and the plugin's own archive-time
-* ledger. The result is the single document the browser half renders and
-* plans against.
-* @module @fish-under-sea/dsh-session-archive-fish/host/inventory
-*/
-/**
-* Read and parse the aggregate projection-cache index. A missing or
-* unparseable file degrades to an empty index rather than failing the pass.
-*/
 function readProjcacheIndex(dshHome) {
 	const path = join(dshHome, "storages", "session_projcache.json");
 	if (!existsSync(path)) return { sessions: {} };
@@ -533,7 +484,6 @@ function projcacheSpellings(id) {
 	const bare = canonical.startsWith("session-") ? canonical.slice(8) : canonical;
 	return bare === canonical ? [canonical] : [canonical, bare];
 }
-/** Parse one projection-cache file; unreadable or shapeless files yield undefined. */
 async function readProjcacheEntry(path) {
 	try {
 		const parsed = JSON.parse(await readFile(path, "utf8"));
@@ -551,13 +501,6 @@ async function readProjcacheEntry(path) {
 		return;
 	}
 }
-/**
-* Fallback enrichment from one per-session projection-cache file
-* (`storages/session_projcache/sessions/<id>.json`). The aggregate index
-* only covers recent sessions, so older/archived rows fall back to these
-* files for title/createdAt/cwd. Tolerant of version and shape drift; a
-* missing or unreadable file yields undefined.
-*/
 async function readProjcacheFile(dshHome, id, cache) {
 	if (cache !== void 0 && cache.has(id)) return cache.get(id) ?? void 0;
 	const dir = join(dshHome, "storages", "session_projcache", "sessions");
@@ -569,16 +512,9 @@ async function readProjcacheFile(dshHome, id, cache) {
 	if (cache !== void 0) cache.set(id, entry ?? null);
 	return entry;
 }
-/** Ledger entry for a session under either id spelling; canonical wins. */
 function ledgerEntryFor(ledger, canonicalId, nativeId) {
 	return ledger.entries[canonicalId] ?? (nativeId !== void 0 && nativeId !== canonicalId ? ledger.entries[nativeId] : void 0);
 }
-/**
-* Build the full inventory. Rows exist only for sessions the feed lists or
-* the sessions root contains — projection-cache or ledger entries alone never
-* conjure a row (no ghosts). Rows from the feed carry reliable last-activity
-* times; disk-only rows are flagged `unreadable` metadata.
-*/
 async function buildInventory(sources, signal) {
 	const drafts = /* @__PURE__ */ new Map();
 	const nativeIds = {};
@@ -720,21 +656,12 @@ async function buildInventory(sources, signal) {
 }
 //#endregion
 //#region src/host/ledger.ts
-/**
-* Host-side persistence for dsh-session-archive: the archive-time ledger and
-* the automatic-policy run state, both as atomic JSON documents under
-* `$DSH_HOME/dsh-session-archive/`. Every write goes through a unique temp
-* file + fsync + rename, so an interrupted write can never produce a
-* half-written document.
-* @module @fish-under-sea/dsh-session-archive-fish/host/ledger
-*/
 function createLedgerDocument() {
 	return {
 		version: 1,
 		entries: {}
 	};
 }
-/** Tolerant deserialize: corrupt or foreign documents start fresh. */
 function deserializeLedger(raw) {
 	let parsed;
 	try {
@@ -800,17 +727,11 @@ async function writeJsonAtomic(path, value) {
 		throw error;
 	}
 }
-/** Cap the persisted failure list so state.json stays small. */
 function capEntries(entries, cap = 50) {
 	return entries.slice(0, cap);
 }
 //#endregion
 //#region src/host/ttl-memo.ts
-/**
-* One-entry, time-bounded memo for an expensive derivation. The derivation
-* runs at most once per window per instance, and {@link invalidate} forces the
-* next read to derive again (the owner calls it after its own writes).
-*/
 var TtlMemo = class {
 	ttlMs;
 	load;
@@ -822,7 +743,6 @@ var TtlMemo = class {
 		this.load = options.load;
 		this.now = options.now ?? (() => Date.now());
 	}
-	/** The current value: the retained derivation while it is fresh, else a new one. */
 	get() {
 		const at = this.now();
 		const entry = this.entry;
@@ -835,22 +755,15 @@ var TtlMemo = class {
 		};
 		return value;
 	}
-	/** Drop the retained value; the next {@link get} derives again. */
 	invalidate() {
 		this.entry = void 0;
 	}
-	/** Number of real derivations this instance performed; diagnostics for tests. */
 	get loads() {
 		return this.loadCount;
 	}
 };
 //#endregion
 //#region src/host/dir-index-cache.ts
-/**
-* One-entry, time-bounded memo for the sessions-root directory index. The scan
-* runs at most once per window per instance, and {@link invalidate} forces the
-* next read to rescan (the owner calls it after its own removals).
-*/
 var DirIndexCache = class {
 	memo;
 	constructor(options) {
@@ -860,87 +773,57 @@ var DirIndexCache = class {
 			now: options.now
 		});
 	}
-	/** The current index: the retained scan while it is fresh, else a new one. */
 	get() {
 		return this.memo.get();
 	}
-	/** Drop the retained scan; the next {@link get} rescans. */
 	invalidate() {
 		this.memo.invalidate();
 	}
-	/** Number of real scans this instance performed; diagnostics for tests. */
 	get scans() {
 		return this.memo.loads;
 	}
 };
 //#endregion
 //#region src/dsh-home.ts
-/**
-* DSH_HOME resolution shared by the plugin family's Host halves: the
-* environment override wins, the platform home fallback follows. Mirrors
-* what dsh-pet and dsh-liangshen each used to implement locally.
-*/
-/** Expand a leading ~ (or ~user) in a path, platform-style. */
+/** Resolves DSH_HOME and DSH_AGENTS_HOME from non-blank environment overrides, then platform home fallbacks matching @deepseek-ai/dsh-home-paths. */
 function expandHome(path, home = homedir()) {
 	const j = home.startsWith("/") ? join$1 : join;
 	if (path === "~") return home;
 	if (path.startsWith("~/") || path.startsWith("~\\")) return j(home, path.slice(2));
 	return path;
 }
-/**
-* Resolve the DSH home directory.
-* @param env - process environment to read DSH_HOME from.
-* @param home - platform home directory fallback (test seam).
-* @returns the absolute DSH home path.
-*/
-function resolveDshHome(env = process.env, home = homedir()) {
+function resolveUserRoot(envValue, defaultDirName, home) {
 	const isPosix = home.startsWith("/");
 	const j = isPosix ? join$1 : join;
 	const isAbs = isPosix ? isAbsolute$1 : isAbsolute;
-	const raw = env.DSH_HOME;
-	if (raw !== void 0 && raw.trim() !== "") {
-		const expanded = expandHome(raw.trim(), home);
+	if (envValue !== void 0 && envValue.trim() !== "") {
+		const expanded = expandHome(envValue.trim(), home);
 		return isAbs(expanded) ? expanded : j(process.cwd(), expanded);
 	}
-	return j(home, ".dsh");
+	return j(home, defaultDirName);
 }
-/** Resolve the DSH home directory from the live environment. */
+function resolveDshHome(env = process.env, home = homedir()) {
+	return resolveUserRoot(env.DSH_HOME, ".dsh", home);
+}
 function dshHome() {
 	return resolveDshHome();
 }
 //#endregion
 //#region src/host/workspace-store.ts
-/** Whether the public unarchive verb is present on this registry instance. */
 function unarchiveSeamAvailable(registry) {
 	return typeof registry?.unarchiveSession === "function";
 }
-/**
-* Remove ids from the registry-global archive set through the public
-* `workspaceRegistry.unarchiveSession` verb. Idempotent for ids that are not
-* archived (the verb resolves without writing). Callers pass the harness's
-* native id spelling, because the stored set mixes spellings.
-*/
 async function unarchiveSessions(registry, ids) {
 	if (ids.length === 0) return;
 	const seam = registry;
 	if (!unarchiveSeamAvailable(seam)) throw new Error("workspace registry does not expose unarchiveSession");
 	for (const id of ids) await seam.unarchiveSession?.(id);
 }
-/**
-* Archive one session through the public verb. Idempotent for already
-* archived ids; throws when the session does not exist live or in
-* persistence.
-*/
 async function archiveSession(ctx, id) {
 	const registry = ctx.workspaceRegistry;
 	if (typeof registry?.archiveSession !== "function") throw new Error("workspace registry does not expose archiveSession");
 	await registry.archiveSession(id);
 }
-/**
-* Remove ids from every workspace's durable `sessionIds` account. Goes
-* through the entity `mutate` path (durable table update + record refresh +
-* feed upsert). Returns the ids actually removed from at least one row.
-*/
 async function removeFromWorkspaceRows(registry, ids) {
 	if (ids.length === 0) return [];
 	const seam = registry;
@@ -966,18 +849,6 @@ async function removeFromWorkspaceRows(registry, ids) {
 }
 //#endregion
 //#region src/host/janitor.ts
-/**
-* The dsh-session-archive host service. Owns the archive-time ledger, the
-* batch archive/restore/physical-delete pipelines, the automatic policy
-* cycles, and the scheduler. Mutating operations serialize through one
-* operation lock; every per-session step is failure-isolated so one broken
-* session never aborts a batch; physical deletion follows the strict order
-* archive markers -> workspace rows -> storage (rdb rows, files) -> projection
-* cache -> ledger, so an interrupted batch can only ever leave a session
-* present-but-unlisted (retryable), never half-deleted.
-* @module @fish-under-sea/dsh-session-archive-fish/host/janitor
-*/
-/** Thrown when the caller's expected delete total disagrees with the host plan. */
 var PlanMismatchError = class extends Error {
 	plan;
 	constructor(plan) {
@@ -985,7 +856,6 @@ var PlanMismatchError = class extends Error {
 		this.plan = plan;
 	}
 };
-/** Thrown when another mutating operation holds the lock. */
 var BusyError = class extends Error {
 	constructor() {
 		super("another archive operation is running");
@@ -1020,13 +890,6 @@ function observedArchiveIds(rows) {
 	}
 	return ids;
 }
-/**
-* Project a set of just-backfilled ids onto a row array: the named rows gain the
-* observation time and its `observed` source, every other row is returned as the
-* very same object. Pure - this is the read-side half of a backfill, so the
-* candidate rules of one cycle see the archive time that cycle records without a
-* second inventory pass, and the preview can show it without writing.
-*/
 function projectObservedArchives(rows, backfilled, now) {
 	return rows.map((row) => backfilled.has(row.id) ? {
 		...row,
@@ -1034,22 +897,7 @@ function projectObservedArchives(rows, backfilled, now) {
 		archivedAtSource: "observed"
 	} : row);
 }
-/**
-* How long one sessions-root directory scan may be reused. The panel loads the
-* inventory, then issues one batch request per chunk (each rebuilding the
-* inventory), then refreshes; every one of those passes re-walked the same
-* unchanged tree. The window covers that burst without letting a scan go stale
-* enough to matter for the sizes and directory map it supplies, and the
-* service invalidates the cache itself after a physical delete.
-*/
 const DIR_INDEX_TTL_MS = 2e3;
-/**
-* How long one parse of the projection-cache index may be reused. The index is
-* re-read and re-parsed in full by every inventory pass, and one action issues
-* several passes, so the same burst window as the directory scan applies; once
-* the walk is reused the parse is what is left of a warm pass. The service
-* invalidates the memo itself after the delete pipeline rewrites the index.
-*/
 const PROJCACHE_INDEX_TTL_MS = 2e3;
 var ArchiveService = class {
 	ctx;
@@ -1062,34 +910,18 @@ var ArchiveService = class {
 	};
 	autoState = { version: 1 };
 	config = resolveAutoConfig(void 0);
-	/** Per-session projection-cache file facts, memoized across inventory passes. */
 	projcacheFiles = /* @__PURE__ */ new Map();
-	/**
-	* Sessions-root directory index reused across nearby inventory passes. The
-	* scan is the dominant cost of a pass, and one user action triggers several
-	* (a chunk per batch request plus the refresh that follows). Invalidation
-	* after a physical delete keeps the reuse from reporting removed storage.
-	*/
 	dirIndex = new DirIndexCache({
 		ttlMs: DIR_INDEX_TTL_MS,
 		scan: () => indexSessionDirs(join(this.dshHome, "sessions"))
 	});
-	/**
-	* Parsed projection-cache index reused across nearby inventory passes. The
-	* harness file only changes when another writer touches it, while every pass
-	* re-reads and re-parses the whole document; the delete pipeline invalidates
-	* the memo after it rewrites the index, so a removed session's facts cannot
-	* resurface from memory.
-	*/
 	projcacheIndex = new TtlMemo({
 		ttlMs: PROJCACHE_INDEX_TTL_MS,
 		load: () => readProjcacheIndex(this.dshHome)
 	});
 	loaded = false;
 	disposed = false;
-	/** Fail-fast flag: mutating operations reject with BusyError while held. */
 	lockHeld = false;
-	/** Sessions currently inside an archive/restore/delete pipeline. */
 	busy = /* @__PURE__ */ new Set();
 	cycleRunning = false;
 	schedulerTimer;
@@ -1129,7 +961,6 @@ var ArchiveService = class {
 	get autoConfig() {
 		return this.config;
 	}
-	/** Read-only ledger view for tests and diagnostics. */
 	ledgerSnapshot() {
 		return this.ledger;
 	}
@@ -1144,21 +975,6 @@ var ArchiveService = class {
 		if (!this.loaded) return;
 		await writeJsonAtomic(this.statePath, this.autoState).catch(() => {});
 	}
-	/**
-	* Record an `observed` ledger entry for every archived row whose archive
-	* time is unknown, then persist once - and only when something was written,
-	* so a backfill that finds nothing never touches the ledger file.
-	*
-	* The recorded time is the moment of observation, which is a lower bound on
-	* the real archive moment (the session was archived at or before it). Because
-	* `autoDeleteSeedCandidates` skips archive times at or after the run start,
-	* this also keeps a row out of the delete set of the very cycle that records
-	* it.
-	*
-	* Callers inside a cycle must NOT hold the operation lock (runAutoCycle holds
-	* it); this method deliberately takes none.
-	* @returns the ids written, in row order.
-	*/
 	async recordObservedArchives(built, now) {
 		if (!this.config.recordManualArchive) return [];
 		const ids = observedArchiveIds(built.rows);
@@ -1188,7 +1004,6 @@ var ArchiveService = class {
 			return;
 		}
 	}
-	/** Live session ids (attached in this host process) — treated as in-use. */
 	liveSessionIds() {
 		const store = this.serviceFace("sessions");
 		const ids = /* @__PURE__ */ new Set();
@@ -1201,20 +1016,37 @@ var ArchiveService = class {
 		} catch {}
 		return ids;
 	}
-	/**
-	* Row-level host protection facts the browser half cannot observe: live-store
-	* members are `attached`, sessions a mutating operation owns are `in-flight`.
-	* `running` (feed flag) and `current` (the client's own session) travel on
-	* their own, so the wire carries only what the client cannot see. The
-	* `in-flight` write lands last, matching {@link protectedReason}'s precedence.
-	*/
 	hostProtectedReasons() {
 		const map = /* @__PURE__ */ new Map();
 		for (const id of this.liveSessionIds()) map.set(id, "attached");
 		for (const id of this.busy) map.set(canonicalSessionId(id), "in-flight");
 		return map;
 	}
-	/** Protection map shared by manual delete and auto cycles. */
+	pinnedSessionIds() {
+		try {
+			const registry = this.ctx.workspaceRegistry;
+			if (registry === void 0 || !("pinnedSessionIds" in registry)) return void 0;
+			const pinned = registry.pinnedSessionIds;
+			if (!Array.isArray(pinned)) return void 0;
+			return new Set(pinned.map((id) => canonicalSessionId(id)));
+		} catch {
+			return;
+		}
+	}
+	automaticPinBlock(id) {
+		const pinned = this.pinnedSessionIds();
+		if (pinned === void 0) return {
+			id,
+			status: "failed",
+			reason: "error",
+			detail: "workspace pin state unavailable"
+		};
+		return pinned.has(id) ? {
+			id,
+			status: "skipped",
+			reason: "pinned"
+		} : void 0;
+	}
 	protectedReason(currentSessionId, rows) {
 		const map = /* @__PURE__ */ new Map();
 		for (const id of this.liveSessionIds()) map.set(id, "attached");
@@ -1266,7 +1098,6 @@ var ArchiveService = class {
 			cycleRunning: this.cycleRunning
 		};
 	}
-	/** Fail-fast mutual exclusion: concurrent mutating callers get BusyError. */
 	withLock(fn) {
 		if (this.lockHeld) return Promise.reject(new BusyError());
 		this.lockHeld = true;
@@ -1302,6 +1133,11 @@ var ArchiveService = class {
 					continue;
 				}
 				if (source === "auto") {
+					const pinBlock = this.automaticPinBlock(id);
+					if (pinBlock !== void 0) {
+						results.push(pinBlock);
+						continue;
+					}
 					const reason = this.protectedReason(currentSessionId, built.rows).get(id);
 					if (reason !== void 0) {
 						results.push({
@@ -1393,12 +1229,6 @@ var ArchiveService = class {
 			};
 		});
 	}
-	/**
-	* Plan and execute one physical-delete batch. The plan is computed from a
-	* fresh inventory with the full protection map; `expectedTotal` (the number
-	* the user confirmed) must match or the whole batch aborts with a plan
-	* mismatch so the UI can re-confirm.
-	*/
 	async deleteSessions(ids, options = {}) {
 		return this.withLock(async () => {
 			const built = await buildInventory(this.sources(), AbortSignal.timeout(3e4));
@@ -1433,27 +1263,49 @@ var ArchiveService = class {
 		const results = /* @__PURE__ */ new Map();
 		const targets = plan.targets;
 		const sizeById = new Map(built.rows.map((row) => [row.id, row.sizeBytes]));
+		const officialSqliteIds = readOfficialSqliteSessionIds(officialSqliteDbPath(this.dshHome));
+		const deletableTargets = [];
+		for (const id of targets) if (officialSqliteIds.has(id) || hasOfficialSqliteMarker(this.dshHome, id, built.nativeIds[id])) results.set(id, {
+			id,
+			status: "failed",
+			reason: "missing-seam",
+			detail: "session is stored in official SQLite persistence (.segments/sessions.sqlite), which does not expose a delete seam"
+		});
+		else deletableTargets.push(id);
+		if (deletableTargets.length === 0) return {
+			results: [...plan.skipped, ...targets.map((id) => results.get(id) ?? {
+				id,
+				status: "failed",
+				reason: "error"
+			})],
+			freedBytes: 0
+		};
 		try {
-			await unarchiveSessions(this.ctx.workspaceRegistry, targets.map((id) => built.nativeIds[id] ?? id));
+			await unarchiveSessions(this.ctx.workspaceRegistry, deletableTargets.map((id) => built.nativeIds[id] ?? id));
 		} catch (error) {
 			const detail = error instanceof Error ? error.message.slice(0, 200) : String(error);
+			for (const id of deletableTargets) results.set(id, {
+				id,
+				status: "failed",
+				reason: "missing-seam",
+				detail
+			});
 			return {
-				results: targets.map((id) => ({
+				results: [...plan.skipped, ...targets.map((id) => results.get(id) ?? {
 					id,
 					status: "failed",
-					reason: "missing-seam",
-					detail
-				})),
+					reason: "error"
+				})],
 				freedBytes: 0
 			};
 		}
 		try {
-			await removeFromWorkspaceRows(this.ctx.workspaceRegistry, targets);
+			await removeFromWorkspaceRows(this.ctx.workspaceRegistry, deletableTargets);
 		} catch {}
 		const rdbPaths = rdbDbPaths(this.dshHome).filter((path) => isSessionRdb(path));
 		const rowById = new Map(built.rows.map((row) => [row.id, row]));
 		const deleted = /* @__PURE__ */ new Set();
-		for (const id of targets) try {
+		for (const id of deletableTargets) try {
 			const native = built.nativeIds[id];
 			for (const dbPath of rdbPaths) {
 				deleteRdbSession(dbPath, id);
@@ -1505,7 +1357,6 @@ var ArchiveService = class {
 			freedBytes
 		};
 	}
-	/** Best-effort projection-cache scrub; a stale cache entry is cosmetic. */
 	async scrubProjcache(ids, nativeIds = {}) {
 		const indexPath = join(this.dshHome, "storages", "session_projcache.json");
 		if (ids.size > 0) this.projcacheIndex.invalidate();
@@ -1539,10 +1390,13 @@ var ArchiveService = class {
 		const built = await buildInventory(this.sources(), AbortSignal.timeout(3e4));
 		const now = Date.now();
 		const protectedSet = new Set(this.protectedReason(void 0, built.rows).keys());
-		const archiveCandidates = this.config.autoArchiveEnabled ? autoArchiveCandidates(built.rows, {
+		const pinned = this.pinnedSessionIds();
+		const archiveProtectedSet = new Set(protectedSet);
+		if (pinned !== void 0) for (const id of pinned) archiveProtectedSet.add(id);
+		const archiveCandidates = this.config.autoArchiveEnabled && pinned !== void 0 ? autoArchiveCandidates(built.rows, {
 			days: this.config.autoArchiveDays,
 			now,
-			protectedIds: protectedSet
+			protectedIds: archiveProtectedSet
 		}) : [];
 		const seedRows = this.config.recordManualArchive ? projectObservedArchives(built.rows, new Set(observedArchiveIds(built.rows)), now) : built.rows;
 		const deleteSeeds = this.config.autoDeleteEnabled ? autoDeleteSeedCandidates(seedRows, {
@@ -1570,12 +1424,6 @@ var ArchiveService = class {
 			deleteBytes
 		};
 	}
-	/**
-	* Run one automatic cycle now (scheduler tick or manual trigger). The two
-	* policies are independent: archive seeds from last-activity, delete seeds
-	* from the recorded archive time strictly before this cycle started, so a
-	* session archived by this very cycle is never deleted in it.
-	*/
 	async runAutoCycle(kind, currentSessionId) {
 		return this.withLock(async () => {
 			this.cycleRunning = true;
@@ -1584,6 +1432,26 @@ var ArchiveService = class {
 				if (kind === "archive") {
 					const built = await buildInventory(this.sources(), AbortSignal.timeout(3e4));
 					const protectedSet = new Set(this.protectedReason(currentSessionId, built.rows).keys());
+					const pinned = this.pinnedSessionIds();
+					if (pinned === void 0) {
+						const stats = {
+							at: startedAt,
+							total: 0,
+							ok: 0,
+							skipped: 0,
+							failed: 1,
+							entries: [{
+								id: "cycle",
+								status: "failed",
+								reason: "error",
+								detail: "workspace pin state unavailable"
+							}]
+						};
+						this.autoState.lastArchiveRun = stats;
+						await this.flushState();
+						return stats;
+					}
+					for (const id of pinned) protectedSet.add(id);
 					const candidates = autoArchiveCandidates(built.rows, {
 						days: this.config.autoArchiveDays,
 						now: startedAt,
@@ -1629,14 +1497,6 @@ var ArchiveService = class {
 			}
 		});
 	}
-	/**
-	* The backfill-only scheduler step: take the lock, run one inventory pass and
-	* record the observed archives. Used when the backfill is the only automatic
-	* behaviour this deployment enables, so the recorded archive times still reach
-	* the list without an auto-delete cycle. It takes the lock itself and must
-	* therefore never be called from inside a cycle (where the lock is held).
-	* @returns the number of entries written.
-	*/
 	cycleObservedArchives() {
 		return this.withLock(async () => {
 			const now = Date.now();
@@ -1644,11 +1504,17 @@ var ArchiveService = class {
 			return (await this.recordObservedArchives(built, now)).length;
 		});
 	}
-	/** Archive without re-acquiring the lock (used inside cycles). */
 	async archiveInternal(ids, source, nativeIds) {
 		const results = [];
 		const now = Date.now();
 		for (const id of ids) {
+			if (source === "auto") {
+				const pinBlock = this.automaticPinBlock(id);
+				if (pinBlock !== void 0) {
+					results.push(pinBlock);
+					continue;
+				}
+			}
 			this.busy.add(id);
 			try {
 				await archiveSession(this.ctx, nativeIds[id] ?? id);
@@ -1794,11 +1660,6 @@ var ArchiveService = class {
 		};
 	}
 };
-/**
-* Tolerant message extraction from session events: user/assistant message
-* events with string or block-array content. Unknown shapes are ignored, so
-* a malformed event never breaks the preview.
-*/
 function extractMessages(events) {
 	const excerpt = [];
 	let total = 0;
@@ -1837,17 +1698,11 @@ function messageText(data) {
 }
 //#endregion
 //#region src/host/http.ts
-/** Family-default JSON response headers; callers may append or override. */
 const JSON_HEADERS = {
 	"content-type": "application/json; charset=utf-8",
 	"referrer-policy": "no-referrer"
 };
-/**
-* Strict bounded body reader: parse a request body of at most maxBytes as
-* JSON.
-* @throws 'body too large' past the cap, or the JSON.parse error for an
-*   invalid or empty payload.
-*/
+/** Parses at most maxBytes as JSON; throws on overflow or invalid JSON. */
 async function readBoundedJson(req, maxBytes) {
 	const chunks = [];
 	let size = 0;
@@ -1859,11 +1714,7 @@ async function readBoundedJson(req, maxBytes) {
 	}
 	return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-/**
-* Write one JSON response. Default headers are the family defaults
-* (content-type and referrer-policy); caller headers are appended or
-* override them.
-*/
+/** Writes JSON with the shared headers; caller headers may append or override them. */
 function writeJson(res, status, body, headers = {}) {
 	const payload = JSON.stringify(body);
 	res.writeHead(status, {
@@ -1874,12 +1725,10 @@ function writeJson(res, status, body, headers = {}) {
 }
 //#endregion
 //#region src/host/loopback.ts
-/** IPv4 127/8 predicate (four decimal octets, first == 127). */
 function isIPv4Loopback(v4) {
 	const parts = v4.split(".");
 	return parts.length === 4 && parts[0] === "127" && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
 }
-/** Whether a socket remote address names the loopback range (127/8, ::1, IPv4-mapped). */
 function isLoopbackAddress(address) {
 	if (address === void 0) return false;
 	const normalized = address.toLowerCase();
@@ -1887,40 +1736,30 @@ function isLoopbackAddress(address) {
 	if (normalized.startsWith("::ffff:")) return isIPv4Loopback(normalized.slice(7));
 	return isIPv4Loopback(normalized);
 }
-/** Whether a normalized URL hostname names the loopback authority (localhost, [::1], 127/8). */
 function isLoopbackHostname(hostname) {
 	if (hostname === "localhost" || hostname === "[::1]") return true;
 	return isIPv4Loopback(hostname);
 }
-/**
-* Whether a reverse proxy stood between the client and this host: the request
-* carries CF-Connecting-IP or X-Forwarded-For. Either header is stamped by a
-* hop that forwards traffic, so the request did not originate on this machine.
-* @param request - node HTTP request.
-* @returns true when a forwarding header is present.
-*/
 function isProxiedRequest(request) {
-	return request.headers["cf-connecting-ip"] !== void 0 || request.headers["x-forwarded-for"] !== void 0;
+	return request.headers["cf-connecting-ip"] !== void 0 || request.headers["x-forwarded-for"] !== void 0 || request.headers["forwarded"] !== void 0 || request.headers["x-real-ip"] !== void 0 || request.headers["true-client-ip"] !== void 0;
+}
+function parseHostHeader(host) {
+	if (typeof host !== "string" || host.length === 0) return void 0;
+	if (/[\s@/\\?#]/.test(host)) return void 0;
+	try {
+		return new URL("http://" + host);
+	} catch {
+		return;
+	}
 }
 /**
-* Request-level trust fence: a loopback socket address AND a loopback Host
-* header, plus browser same-origin markers. The socket address is
-* authoritative for a direct connection; a request that carries a forwarding
-* header is refused outright, because a proxy in front of the host makes both
-* the socket address and the Host header describe the proxy rather than the
-* client. X-Forwarded-For is therefore never evidence *for* loopback.
+* Refuses forwarded requests because a proxy makes the socket and Host describe the proxy, not the client.
 */
 function isLoopbackRequest(request) {
 	if (!isLoopbackAddress(request.socket.remoteAddress)) return false;
 	if (isProxiedRequest(request)) return false;
-	const host = request.headers.host;
-	if (typeof host !== "string") return false;
-	let hostUrl;
-	try {
-		hostUrl = new URL("http://" + host);
-	} catch {
-		return false;
-	}
+	const hostUrl = parseHostHeader(request.headers.host);
+	if (hostUrl === void 0) return false;
 	if (!isLoopbackHostname(hostUrl.hostname)) return false;
 	if (request.headers["sec-fetch-site"] === "cross-site") return false;
 	const origin = request.headers.origin;
@@ -1936,29 +1775,23 @@ function isLoopbackRequest(request) {
 function resolveConnection(ctx) {
 	try {
 		const candidate = typeof ctx.get === "function" ? ctx.get("connection", false) ?? ctx.get("connection") : ctx.connection;
-		return candidate !== void 0 && candidate !== null && (typeof candidate.admit === "function" || typeof candidate.requestRejection === "function") ? candidate : void 0;
+		return candidate !== void 0 && candidate !== null && typeof candidate.admit === "function" ? candidate : void 0;
 	} catch {
 		return;
 	}
 }
-/** Whether the Host's own authenticated/trusted-host decision admits a request. */
 function connectionAdmits(connection, request) {
-	if (connection === void 0) return false;
+	if (connection === void 0 || typeof connection.admit !== "function") return false;
 	try {
-		if (typeof connection.admit === "function") {
-			const admission = connection.admit(request);
-			return admission.rejection === void 0 && "peer" in admission && admission.peer !== void 0;
-		}
-		if (typeof connection.requestRejection === "function") return connection.requestRejection(request) === void 0;
-		return false;
+		const admission = connection.admit(request);
+		return admission.rejection === void 0 && "peer" in admission && admission.peer !== void 0;
 	} catch {
 		return false;
 	}
 }
 /**
-* Capture connection in a scope that also injects connection.authentication:
-* admit(request) resolves that service through the calling fiber. The returned
-* reader falls back to a bare optional lookup on cohorts without that service.
+* Captures connection in a scope that injects connection.authentication, because admit(request) resolves it through the calling fiber.
+* Falls back to an optional bare lookup when that service is absent.
 */
 function captureConnection(ctx, effectName) {
 	let captured;
@@ -1976,7 +1809,6 @@ function captureConnection(ctx, effectName) {
 //#endregion
 //#region src/host/routes.ts
 const ARCHIVE_API_PREFIX = "/api/dsh-session-archive";
-/** Batch bodies carry id arrays; 4 MiB covers ~50k ids with margin. */
 const BODY_MAX_BYTES = 4e6;
 function loopbackFenced(req, res) {
 	if (!isLoopbackRequest(req)) {
@@ -2216,14 +2048,6 @@ function makeArchiveRoutes(service, connection) {
 //#region src/index.ts
 const name = "dsh-session-archive";
 const inject = ["webServer", "workspaceRegistry"];
-/**
-* The plugin's own settings, served by the Host as this profile entry's
-* configuration page. Every field is volatile: a settings write commits a new
-* value into the running activation's references (see the
-* `loader/volatile-update` listener in {@link apply}) instead of remounting the
-* row, which is what keeps the archive service, its ledger and its scheduler
-* alive across a settings change.
-*/
 const Config = z.object({
 	enabled: z.boolean().default(true).volatile(),
 	autoArchiveEnabled: z.boolean().default(false).volatile(),
@@ -2237,12 +2061,6 @@ const apply = mountOnce("@fish-under-sea/dsh-session-archive-fish", (ctx, config
 	const connection = captureConnection(ctx, "dsh-session-archive: connection trust");
 	let service;
 	let disposeRoutes;
-	/**
-	* Apply the activation's current settings: unmount the whole surface when
-	* disabled, otherwise mount it on first use and hand the service the values.
-	* Volatile references are read here, so every re-arm sees the latest
-	* committed settings.
-	*/
 	const rearm = () => {
 		const value = readArchiveConfig(config);
 		if (!resolveAutoConfig(value).enabled) {

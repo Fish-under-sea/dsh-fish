@@ -4,6 +4,14 @@
 
 ---
 
+## 4.0.0（2026-12-16）
+
+- **全面适配 DSH `0.3.0-rc.2`**：5 个成员与聚合包的 `engines.dsh` 统一更新为 `>=0.3.0-rc.2 <0.4.0-0`（Node `^24.22.3 || >=26.13.1`、React `19.3.1`、Cordis `~4.2.0`、Schemastery `~3.20.0`）。`3.1.0` 保留在 npm 不弃用，供 `0.2.2` 旧线宿主使用。
+- **`dsh-web` 派生包追平 v0.4.27**：`dsh-usage-fish` 与 `dsh-session-archive-fish` 追平上游 `zhu1090093659/dsh-web` v0.4.27，移植完整 `shared/` 模块与 `scripts/sync-shared.mjs`（21 份副本提交随包分发），接入 `DocumentStyles` 样式隔离、`0.3` 执行宿主与固定会话保护；释放契约测试增加 `sync-shared.mjs --check` 门禁。
+- **AgentTeams 追平 v0.1.34**：`dsh-agent-teams-fish` 三方合并追平上游 `NanmiCoder/dsh-agent-teams` v0.1.34，切换 `meta().stylesheets` 隔离样式、`TeamSessionPanel` 替代左侧入口与输入区按钮、为头像与进度环补显式尺寸、修复新版 `spawn`/`fork` 成员启动；工具注册接入 `0.3.0-rc.2` 的 `AgentToolRegistry` + `ctx.tools.include()` 保留「启用AgentTeam」会话开关接管，并同步更新专属仓库 `Fish-under-sea/dsh-agent-teams-fish`。
+- **Fish 原生插件适配 `0.3.0`**：`dsh-approval-guide` 与 `dsh-settings-nav-order` 的客户端模块改用 `meta: () => ({ stylesheets })` 对接 `DocumentStyles` 样式隔离（保留旧加载器降级路径）。
+- **统一版本**：5 个成员与聚合包统一升至 **4.0.0**，依赖逐项精确固定。
+
 ## 3.1.0（2026-12-12）
 
 - **退役 `dsh-ssh-fish`**：从本仓库移除 `packages/dsh-ssh-fish` 源码与构建产物，聚合收敛为 **5 个成员**（审批说明、设置导航排序、用量统计、会话归档、团队协作），`cordis.patch.yml`、根依赖、lockfile 与发布契约测试同步收敛。该包在 npm 上标记 deprecated，仍可单独安装，**3.0.1 是最后一个包含它的聚合版本**。Issue #1 遗留的 SSH 主机密钥校验缺口随之不再由聚合包暴露。

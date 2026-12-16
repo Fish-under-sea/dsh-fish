@@ -1,21 +1,28 @@
 // 注册名必须严格等于 package.json 的 name：loader 按行里解析出的包名去
 // factories 里认领 factory（@deepseek-ai/dsh-client-modules 的
 // "loaded without registering" 校验），对不上就在浏览器侧加载失败。
+;(() => {
+const __approvalGuideCss = ".dag_root{display:flex;flex-direction:column;gap:8px}.dag_command{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);word-break:break-all;font-size:13px;line-height:20px}.dag_card{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-state-warn-tertiary);font-family:var(--dsw-font-family,inherit);word-break:normal}.dag_title{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;line-height:18px}.dag_what{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}.dag_riskTitle{color:var(--dsw-alias-state-warn-primary);font-size:12px;font-weight:600;line-height:18px;margin-top:2px}.dag_cardDanger .dag_riskTitle{color:var(--dsw-alias-state-error-primary)}.dag_risk{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}.dag_check{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;margin-top:2px}.dag_facts{margin:2px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}.dag_fact{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}.dag_factLabel{color:var(--dsw-alias-label-secondary)}.dag_factValue{word-break:break-word}";
+const __approvalGuideStylesheets = { "ApprovalGuide.module.css": { text: () => __approvalGuideCss } };
 window.__ModuleLoader__.load({
 	id: "@fish-under-sea/dsh-approval-guide",
+	meta: () => ({ stylesheets: __approvalGuideStylesheets }),
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		const react_jsx_runtime = require("react/jsx-runtime");
-		//#region 样式：复用外壳的设计令牌，跟随明暗主题
-		const css = ".dag_root{display:flex;flex-direction:column;gap:8px}.dag_command{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);word-break:break-all;font-size:13px;line-height:20px}.dag_card{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-state-warn-tertiary);font-family:var(--dsw-font-family,inherit);word-break:normal}.dag_title{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;line-height:18px}.dag_what{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}.dag_riskTitle{color:var(--dsw-alias-state-warn-primary);font-size:12px;font-weight:600;line-height:18px;margin-top:2px}.dag_cardDanger .dag_riskTitle{color:var(--dsw-alias-state-error-primary)}.dag_risk{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}.dag_check{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;margin-top:2px}.dag_facts{margin:2px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}.dag_fact{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}.dag_factLabel{color:var(--dsw-alias-label-secondary)}.dag_factValue{word-break:break-word}";
+		//#region 样式：复用外壳的设计令牌，跟随明暗主题（0.3+ 走 meta().stylesheets，旧宿主退回 style 标签）
 		const tagId = "dsh-approval-guide/ApprovalGuide.module.css";
-		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
+		function installLegacyStyles(ctx) {
+			if (typeof document === "undefined") return;
+			const modules = typeof ctx?.get === "function" ? ctx.get("modules") : undefined;
+			if (typeof modules?.activeRecords === "function") return;
+			if (document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") !== null) return;
 			const tag = document.createElement("style");
-			tag.dataset.plugin = "dsh-approval-guide";
+			tag.dataset.plugin = "@fish-under-sea/dsh-approval-guide";
 			tag.dataset.pluginCss = tagId;
-			tag.textContent = css;
+			tag.textContent = __approvalGuideCss;
 			document.head.appendChild(tag);
 		}
 		const styles = {
@@ -666,6 +673,7 @@ window.__ModuleLoader__.load({
 		* @param ctx - 客户端根上下文。
 		*/
 		function apply(ctx) {
+			installLegacyStyles(ctx);
 			ctx.slots.inject("conversation.approval.detail", () => ctx.slots.register({
 				name: "conversation.approval.detail",
 				priority: -1
@@ -688,3 +696,4 @@ window.__ModuleLoader__.load({
 		return module.exports;
 	}
 });
+})();

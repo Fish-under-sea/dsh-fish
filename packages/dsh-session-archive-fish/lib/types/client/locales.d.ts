@@ -1,13 +1,5 @@
-/**
- * dsh-session-archive locale dictionaries (zh/en). The zh dictionary is the
- * key source; `en` mirrors its full key set (packages/AGENTS.md bilingual
- * discipline). Russian copy ships centrally in dsh-i18n.
- * @module @fish-under-sea/dsh-session-archive-fish/client/locales
- */
-import type { Translate } from '@deepseek-ai/dsh-client-ui-slots';
-/** Dictionary namespace this package registers. */
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client';
 export declare const NS = "dsh-web-ui-session-archive";
-/** Chinese copy (key source). */
 export declare const zh: {
     'arch.nav': string;
     'arch.title': string;
@@ -99,6 +91,7 @@ export declare const zh: {
     'arch.reason.not-found': string;
     'arch.reason.already-archived': string;
     'arch.reason.not-archived': string;
+    'arch.reason.pinned': string;
     'arch.reason.family-protected': string;
     'arch.reason.unreadable': string;
     'arch.reason.missing-seam': string;
@@ -139,28 +132,12 @@ export declare const zh: {
     'arch.current.badge': string;
 };
 export type ArchKey = keyof typeof zh;
-/** English mirror (same key set). */
 export declare const en: Record<ArchKey, string>;
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface LocaleNamespaceMap {
-        /** dsh-session-archive UI copy. */
         'dsh-web-ui-session-archive': ArchKey;
     }
 }
-/**
- * Unwired fallback dictionary, picked by the document language at call time.
- * A zh/en-only pick, so it can only ever answer the two languages this
- * package ships: it stays in force exactly while the locale service seat
- * below is unwired.
- */
 export declare function dictionary(): Record<ArchKey, string>;
-/**
- * Wire the locale-service translate seat; pass undefined to restore the
- * document-language fallback.
- */
 export declare function setRuntimeTranslate(translate: Translate<string> | undefined): void;
-/**
- * Translate a key with optional `{name}` template params in the active
- * language; a missing key degrades to the key itself.
- */
 export declare function t(key: string, params?: Record<string, unknown>): string;

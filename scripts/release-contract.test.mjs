@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
@@ -10,8 +11,8 @@ const json = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 const require = createRequire(new URL('package.json', root))
 const { parse } = require('yaml')
 
-// 3.1.0 起五个成员全部在本仓库内，聚合包与成员统一版本。
-const MEMBER_VERSION = '3.1.0'
+// 4.0.0 起五个成员全部在本仓库内，聚合包与成员统一版本。
+const MEMBER_VERSION = '4.0.0'
 const workspaceMembers = [
   'dsh-approval-guide', 'dsh-session-archive-fish', 'dsh-settings-nav-order',
   'dsh-usage-fish', 'dsh-agent-teams-fish',
@@ -24,7 +25,7 @@ const parsePatch = path => parse(readFileSync(new URL(path, root), 'utf8'), {
 
 test('aggregate pins exactly five scoped members at their published version', () => {
   const pkg = json('package.json')
-  assert.equal(pkg.version, '3.1.0')
+  assert.equal(pkg.version, '4.0.0')
   assert.equal(pkg.publishConfig.access, 'public')
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [...members].sort())
   for (const [name, version] of Object.entries(pkg.dependencies)) {
@@ -124,4 +125,11 @@ test('every member stages the files its main and exports resolve to', () => {
       assert.ok(staged.has(target), `${directory} 的 files 未包含入口文件 ${target}`)
     }
   }
+})
+
+test('shared copies in packages match shared/', () => {
+  execFileSync(process.execPath, ['scripts/sync-shared.mjs', '--check'], {
+    cwd: fileURLToPath(root),
+    encoding: 'utf8',
+  })
 })

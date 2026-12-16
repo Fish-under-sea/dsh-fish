@@ -1,11 +1,7 @@
 /**
  * 兼容性回归：每个包都必须带顶层 `engines.dsh`，且该范围在 DSH 自己的判定方式
- * （semver.satisfies + includePrerelease）下接受当前及后续 0.2.2 预发布线，
- * 拒绝更旧与下一条主线。
- *
- * 依据：@deepseek-ai/dsh-app-boot 的 plugin-compatibility.ts 只读顶层
- * `engines.dsh` 来决定插件是否可用；没有它时退化为逐个 @deepseek-ai peer 比对，
- * 于是 0.2.2-rc.4 这类新预发布就会把插件整行禁用（agent-teams 因此消失）。
+ * （semver.satisfies + includePrerelease）下接受当前 0.3.0 线，
+ * 拒绝更旧的 0.2.x 与下一条主线 0.4.0。
  */
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -30,19 +26,17 @@ test('every package declares a top-level engines.dsh range', () => {
   }
 })
 
-test('engines.dsh accepts the current and next 0.2.2 prereleases', () => {
+test('engines.dsh accepts the 0.3.0 release-candidate and stable line', () => {
   for (const { path, json } of manifests) {
-    for (const runtime of ['0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.1', '0.2.3-alpha.3']) {
+    for (const runtime of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0', '0.3.1-alpha.1', '0.3.1']) {
       assert.ok(satisfies(runtime, json.engines.dsh), `${path} should accept dsh ${runtime}`)
     }
   }
 })
 
-test('engines.dsh rejects unsupported and next-major runtimes', () => {
+test('engines.dsh rejects legacy 0.2.x and next-major 0.4.0 runtimes', () => {
   for (const { path, json } of manifests) {
-    // 0.3.0-alpha.1 已在 npm 发布，但本仓库尚未适配：区间必须拒绝它，
-    // 否则宿主会接受并加载一个成员全部起不来的聚合包（fail-closed）。
-    for (const runtime of ['0.2.2-rc.2', '0.2.1-rc.2', '0.3.0-alpha.1', '0.3.0-alpha.2', '0.3.0', '1.0.0']) {
+    for (const runtime of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.4.0-alpha.1', '0.4.0', '1.0.0']) {
       assert.ok(!satisfies(runtime, json.engines.dsh), `${path} should reject dsh ${runtime}`)
     }
   }
@@ -55,11 +49,12 @@ test('dsh.engines.dsh mirrors the top-level range', () => {
   }
 })
 
-test('compatibility.json lists 0.2.2-rc.5 and 0.2.1-rc.3 as supported hosts', () => {
+test('compatibility.json lists 0.3.0-rc.2 as recommended and retains 0.2.2-rc.5 / 0.2.1-rc.3', () => {
   const compatibility = JSON.parse(readFileSync('packages/dsh-agent-teams-fish/compatibility.json', 'utf8'))
   const hosts = compatibility.supportedHosts.map(host => host.version)
+  assert.ok(hosts.includes('0.3.0-rc.2'), `supported hosts: ${hosts.join(', ')}`)
   assert.ok(hosts.includes('0.2.2-rc.5'), `supported hosts: ${hosts.join(', ')}`)
   assert.ok(hosts.includes('0.2.1-rc.3'), `supported hosts: ${hosts.join(', ')}`)
-  assert.equal(compatibility.recommendedHost, '0.2.2-rc.5')
-  assert.ok(satisfies(compatibility.recommendedHost, '>=0.2.2-rc.3 <0.3.0'))
+  assert.equal(compatibility.recommendedHost, '0.3.0-rc.2')
+  assert.ok(satisfies(compatibility.recommendedHost, '>=0.3.0-rc.2 <0.4.0-0'))
 })

@@ -34,8 +34,39 @@
  * 失败姿势：任何一步出错都退回「原样显示」——面板读不到、样式打不上、配置坏掉，
  * 结果都只是顺序/隐藏没生效，不会白屏、不会少项。
  */
+;(() => {
+const __navOrderCss = `
+.sno-page{display:flex;flex-direction:column;gap:12px;max-width:760px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}
+.sno-page h3{margin:0;font-size:18px;font-weight:600}
+.sno-note{padding:9px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary)}
+.sno-note.warn{border-color:#c9a227;color:var(--dsw-alias-label-primary)}
+.sno-list{display:flex;flex-direction:column;gap:4px}
+.sno-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-3)}
+.sno-row.is-dragging{opacity:.45}
+.sno-row.is-drop-before{box-shadow:0 -2px 0 0 var(--dsw-alias-brand-primary)}
+.sno-row.is-hidden .sno-name{text-decoration:line-through;color:var(--dsw-alias-label-tertiary)}
+.sno-grip{flex:none;width:16px;color:var(--dsw-alias-label-tertiary);cursor:grab;touch-action:none;user-select:none;text-align:center;letter-spacing:-2px}
+.sno-grip:active{cursor:grabbing}
+.sno-pos{width:20px;color:var(--dsw-alias-label-tertiary);font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.sno-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sno-btn{padding:3px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer;font-size:12px}
+.sno-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
+.sno-btn:disabled{opacity:.4;cursor:default}
+.sno-btn.primary{border-color:var(--dsw-alias-brand-primary);font-weight:600}
+.sno-hide{padding:3px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:12px}
+.sno-hide:hover{border-color:var(--dsw-alias-brand-primary)}
+.sno-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sno-chk{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.sno-command-list{display:flex;flex-direction:column;gap:4px}
+.sno-command-section{margin:6px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:600}
+.sno-command-token{color:var(--dsw-alias-label-tertiary);font-size:12px}
+.sno-command-up,.sno-command-down{min-width:28px;min-height:28px}
+.sno-btn:focus-visible,.sno-command-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+`;
+const __navOrderStylesheets = { 'settings-nav-order.css': { text: () => __navOrderCss } };
 window.__ModuleLoader__.load({
 	id: '@fish-under-sea/dsh-settings-nav-order',
+	meta: () => ({ stylesheets: __navOrderStylesheets }),
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
@@ -850,37 +881,12 @@ window.__ModuleLoader__.load({
 
 		/** 面板自带的样式：只加样式，不动导航的布局。 */
 		const STYLE_ID = 'dsh-settings-nav-order-style';
-		const styles = `
-.sno-page{display:flex;flex-direction:column;gap:12px;max-width:760px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}
-.sno-page h3{margin:0;font-size:18px;font-weight:600}
-.sno-note{padding:9px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary)}
-.sno-note.warn{border-color:#c9a227;color:var(--dsw-alias-label-primary)}
-.sno-list{display:flex;flex-direction:column;gap:4px}
-.sno-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-3)}
-.sno-row.is-dragging{opacity:.45}
-.sno-row.is-drop-before{box-shadow:0 -2px 0 0 var(--dsw-alias-brand-primary)}
-.sno-row.is-hidden .sno-name{text-decoration:line-through;color:var(--dsw-alias-label-tertiary)}
-.sno-grip{flex:none;width:16px;color:var(--dsw-alias-label-tertiary);cursor:grab;touch-action:none;user-select:none;text-align:center;letter-spacing:-2px}
-.sno-grip:active{cursor:grabbing}
-.sno-pos{width:20px;color:var(--dsw-alias-label-tertiary);font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.sno-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sno-btn{padding:3px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer;font-size:12px}
-.sno-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
-.sno-btn:disabled{opacity:.4;cursor:default}
-.sno-btn.primary{border-color:var(--dsw-alias-brand-primary);font-weight:600}
-.sno-hide{padding:3px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:12px}
-.sno-hide:hover{border-color:var(--dsw-alias-brand-primary)}
-.sno-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.sno-chk{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.sno-command-list{display:flex;flex-direction:column;gap:4px}
-.sno-command-section{margin:6px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:600}
-.sno-command-token{color:var(--dsw-alias-label-tertiary);font-size:12px}
-.sno-command-up,.sno-command-down{min-width:28px;min-height:28px}
-.sno-btn:focus-visible,.sno-command-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-`;
+		const styles = __navOrderCss;
+		let useDocumentStyles = false;
 
-		/** 注入一次样式（重复调用无副作用）。 */
+		/** 注入一次样式（0.3+ 走 meta().stylesheets，旧宿主或单测退回 style 标签）。 */
 		function ensureStyles(document) {
+			if (useDocumentStyles) return;
 			if (!document || document.getElementById?.(STYLE_ID)) return;
 			const tag = document.createElement('style');
 			tag.id = STYLE_ID;
@@ -1224,7 +1230,7 @@ window.__ModuleLoader__.load({
 				),
 				h('h3', null, '斜杠菜单顺序'),
 				h('div', { className: 'sno-note' },
-					'调整开始页命令菜单的顺序：命令按宿主给出的分区分组，只能在同一个分区内上下移动，不会跨过分区标题；搜索时保留宿主的相关性排序，配置里没有的新命令自动排在所属分区末尾。这里保存后，命令菜单下次渲染即按新顺序显示；命令名称和执行方式保持原样（出厂四条仍补中文标题与图标）。'),
+					'调整开始页命令菜单的顺序：命令按宿主给出的分区分组，只能在同一个分区内上下移动，不会跨过分区标题；搜索时保留宿主的相关性排序，配置里没有的新命令自动排在所属分区末尾。这里保存后，命令菜单下次渲染即按新顺序显示；命令名称和执行方式保持原样（出厂三条仍补中文标题与图标）。'),
 				h('label', { className: 'sno-chk' },
 					h('input', { type: 'checkbox', className: 'sno-command-toggle', checked: commandDraft.enabled,
 						onChange: (event) => setCommandDraft({ ...commandDraft, enabled: Boolean(event.target.checked) }) }),
@@ -1268,6 +1274,8 @@ window.__ModuleLoader__.load({
 		 * 用 MutationObserver 而不是定时器：面板是 portal，打开/关闭都表现为 body 子树变化。
 		 */
 		function apply(ctx) {
+			const modules = typeof ctx?.get === 'function' ? ctx.get('modules') : undefined;
+			useDocumentStyles = typeof modules?.activeRecords === 'function';
 			ctx.effect(() => typeof document === 'undefined' ? undefined : installCommandMenu(ctx),
 				'dsh-settings-nav-order: 命令菜单图标与顺序');
 			ctx.effect(() => ctx.slots.inject('settings.section', () =>
@@ -1357,3 +1365,4 @@ window.__ModuleLoader__.load({
 		return module.exports;
 	},
 });
+})();

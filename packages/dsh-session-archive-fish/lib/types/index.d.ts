@@ -16,14 +16,6 @@ declare module '@deepseek-ai/cordis' {
 }
 export declare const name = "dsh-session-archive";
 export declare const inject: string[];
-/**
- * The plugin's own settings, served by the Host as this profile entry's
- * configuration page. Every field is volatile: a settings write commits a new
- * value into the running activation's references (see the
- * `loader/volatile-update` listener in {@link apply}) instead of remounting the
- * row, which is what keeps the archive service, its ledger and its scheduler
- * alive across a settings change.
- */
 export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     enabled: z<boolean, boolean, "volatile-defined">;
     autoArchiveEnabled: z<boolean, boolean, "volatile-defined">;

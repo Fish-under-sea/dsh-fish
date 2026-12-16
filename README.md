@@ -11,10 +11,10 @@
   <a href="https://www.npmjs.com/package/@fish-under-sea/dsh-fish"><img alt="npm" src="https://img.shields.io/npm/v/%40fish-under-sea%2Fdsh-fish?label=npm&color=4f8cff&style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square"></a>
   <img alt="Plugins" src="https://img.shields.io/badge/Plugins-5%20in%201-8A2BE2?style=flat-square">
-  <img alt="Node" src="https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square">
+  <img alt="Node" src="https://img.shields.io/badge/Node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square">
 </p>
 
-<p><b>3.1.0 · 自用 DSH（DeepSeek Harness）插件聚合包：一个 pnpm 工作区装齐 5 个自建与适配插件。</b></p>
+<p><b>4.0.0 · 自用 DSH（DeepSeek Harness）插件聚合包：一个 pnpm 工作区装齐 5 个适配 DSH 0.3.0-rc.2 的自建与适配插件。</b></p>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 ## ✨ 插件清单（5 合 1）
 
-以下 5 个成员当前均为 **3.1.0**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **3.1.0**，依赖逐项精确固定。
+以下 5 个成员当前均为 **4.0.0**，源码全部位于本仓库 `packages/` 下；聚合包本身也为 **4.0.0**，依赖逐项精确固定。
 
 | 插件 | npm | 功能 |
 | --- | --- | --- |
@@ -36,29 +36,30 @@
 ## 🚀 快速安装
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@3.1.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@4.0.0
 ```
 
-安装后重启 DSH。桌面版无 CLI 时在插件管理器添加同名包。需要 Node `>=24.9`；宿主推荐 `0.2.2-rc.5`（兼容 `>=0.2.2-rc.3 <0.3.0-0`，不兼容 `0.3.0` 预发布）。各成员的宿主声明分别生效。
+安装后重启 DSH。桌面版无 CLI 时在插件管理器添加同名包。需要 Node `^24.22.3 || >=26.13.1`；宿主推荐 **`0.3.0-rc.2`**（兼容 `>=0.3.0-rc.2 <0.4.0-0`，不兼容 `0.2.x` 旧宿主；若需 `0.2.2` 线请安装 `3.1.0`）。各成员的宿主声明分别生效。
 
 ## 📖 本次更新与迁移说明
 
-### 3.1.0 更新要点
+### 4.0.0 更新要点
 
-**3.1.0：退役 `dsh-ssh-fish`，聚合收敛为 5 个成员，全面追平上游并适配 DSH `0.2.2-rc.5`。**
+**4.0.0：全面适配 DSH `0.3.0-rc.2`（React 19 / Cordis 4.2），追平上游最新主线。**
 
-- **退役 `dsh-ssh-fish`**：`dsh-ssh-fish` 源码已从本仓库删除，聚合包不再挂载（5 个成员：`dsh-approval-guide`、`dsh-settings-nav-order`、`dsh-usage-fish`、`dsh-session-archive-fish`、`dsh-agent-teams-fish`）；该包在 npm 上标记 deprecated，仍可单独安装，**3.0.1 是最后一个包含它的聚合版本**。Issue #1 遗留的 SSH 主机密钥校验缺口随之不再由聚合包暴露。
-- **`dsh-web` 派生包追平 v0.4.21**：`dsh-usage-fish` 与 `dsh-session-archive-fish` 追平上游 [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) **v0.4.21**（引入 `connection-trust` 鉴权围栏与最新上游修复），同步更新共享预设 `shared/tsdown.client.ts` 与 `shared/web-platform.ts` 并重建 `lib/`。
-- **AgentTeams 追平 v0.1.33**：`dsh-agent-teams-fish` 追平上游 [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) **v0.1.33**，新增跨工作区全局控制台（TeamConsole）、运行中暂停/恢复/热切模型/直发消息/重派/压缩/归档控制与成员遥测详情面板，完整保留 Fish 十八厂商美术与「启用AgentTeam」开关接管，并与专属仓库 [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish) 保持同步。
-- **适配 DSH `0.2.2-rc.5`**：开发依赖与兼容矩阵统一收敛至 `0.2.2-rc.5`，并通过全仓 `doctor` 一致性检验与 mock-LLM 运行态 E2E 验证；`engines.dsh` 保持 `>=0.2.2-rc.3 <0.3.0-0`（拒绝 `0.3.0` 预发布）。
-- **统一版本**：5 个成员与聚合包统一为 **3.1.0**，依赖逐项精确固定。
+- **宿主跨代升级到 `0.3.0-rc.2`**：5 个成员与聚合包的 `engines.dsh` 统一收窄为 `>=0.3.0-rc.2 <0.4.0-0`（Node 要求 `^24.22.3 || >=26.13.1`，React 19，Cordis `~4.2.0`，Schemastery `~3.20.0`）。`3.1.0` 作为最后一个适配 `0.2.2` 线的版本保留在 npm 不弃用。
+- **`dsh-web` 派生包追平 v0.4.27**：`dsh-usage-fish` 与 `dsh-session-archive-fish` 追平上游 [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) **v0.4.27**（接入 `DocumentStyles` 样式隔离、适配 `0.3` 执行宿主、固定会话不自动归档及并发优化），并移植 `shared/` 与 `scripts/sync-shared.mjs`（副本随包提交）。
+- **AgentTeams 追平 v0.1.34**：`dsh-agent-teams-fish` 追平上游 [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) **v0.1.34**（`meta().stylesheets` 隔离样式、`TeamSessionPanel` 替代左侧入口与输入区按钮、修复新版 `spawn`/`fork` 成员启动），并将工具注册切换为 `0.3.0-rc.2` 的 `AgentToolRegistry` + `ctx.tools.include()` 保留「启用AgentTeam」会话开关接管，同步更新专属仓库 [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish)。
+- **Fish 原生插件适配**：`dsh-approval-guide` 与 `dsh-settings-nav-order` 的浏览器包改用 `meta: () => ({ stylesheets })` 对接 `0.3.0` 样式隔离机制（保留旧加载器降级路径）。
+- **统一版本**：5 个成员与聚合包统一为 **4.0.0**，依赖逐项精确固定。
 
 ### 从旧版迁移与共存边界
 
 - 先安全备份 `$DSH_HOME`、profile 清单和补丁；本地 link 插件源码需另外备份。
+- **宿主线选择**：运行在 DSH `0.3.0-rc.2+` 的环境请安装 `@fish-under-sea/dsh-fish@4.0.0`；仍停留在 DSH `0.2.2` 线的环境请固定安装 `@fish-under-sea/dsh-fish@3.1.0`。
 - **历史退役插件**：`dsh-ssh-fish` 在 **3.1.0** 退役（**3.0.1** 为最后一个包含它的聚合版本）；`dsh-better-reasoning-effort-fish`（Issue #2）、`dsh-client-ui-task-board-fish`、`dsh-skill-lens-fish`、`dsh-visual-companion`、`dsh-git-sync` 已在 **3.0.1** 退役（**2.3.1** 为最后一个包含它们的聚合版本）。上述包源码均已从本仓库移除并在 npm 标记 deprecated，需要时仍可固定旧版本单独安装。
 - **Git 图谱不内置**：Git 图谱按需单装 `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2`（切勿与聚合同时挂载）。
-- **旧版弃用**：`<2.3.1` 版本与已撤回的 `3.0.0` 已在 npm 标记 deprecated，请安装 `@fish-under-sea/dsh-fish@3.1.0`；更新聚合不会自动清理 profile 中的旧独立包或覆盖行。
+- **旧版弃用**：`<2.3.1` 版本与已撤回的 `3.0.0` 已在 npm 标记 deprecated；更新聚合不会自动清理 profile 中的旧独立包或覆盖行。
 - **profile 残留行**：从旧版升级后请检查并移除 profile `cordis.patch.yml` 中的 `visual-companion`、`ui-task-board` 等已退役插件覆盖行；`$DSH_HOME/task-board/`、`$DSH_HOME/dsh-git-sync/`、`$DSH_HOME/dsh-ssh.json` 等旧数据保留不删。
 - **共存与数据**：切勿同时启用同功能的上游 `dsh-web-all` 行；配置与业务数据保留在 `$DSH_HOME` 或工作区中（会话物理删除不可撤回；调度与团队执行消耗真实模型额度）。
 

@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-settings-nav-order
 
-**3.1.0 · 设置导航与命令菜单顺序**
+**4.0.0 · 设置导航与命令菜单顺序**
 
 重排设置侧栏与斜杠命令菜单顺序。
 
@@ -23,10 +23,10 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@3.1.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@4.0.0
 ```
 
-也可安装聚合包 `@fish-under-sea/dsh-fish@3.1.0`。聚合与独立安装不要重复展开相同插件行；安装完成后重启 DSH。桌面环境无 CLI 时使用插件管理器。
+也可安装聚合包 `@fish-under-sea/dsh-fish@4.0.0`。聚合与独立安装不要重复展开相同插件行；安装完成后重启 DSH。桌面环境无 CLI 时使用插件管理器。
 
 ## 配置与边界
 
@@ -36,10 +36,10 @@ dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@3.1.0
 
 隐藏设置项不等于禁用插件。
 
-Node 要求: `>=24.9`. DSH 支持范围以本包声明为准；聚合包不覆盖宿主兼容性检查。
+Node 要求: `^24.22.3 || >=26.13.1`. DSH 支持范围以本包声明为准；聚合包不覆盖宿主兼容性检查。
 
 ## 维护与来源
 
-3.1.0 统一发布版本，不表示已合并上游所有最新提交。历史说明保留在 Git 历史中；聚合变更见 [聚合变更记录](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.md).
+4.0.0 统一发布版本，不表示已合并上游所有最新提交。历史说明保留在 Git 历史中；聚合变更见 [聚合变更记录](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.md).
 
 Fish 原生插件。 许可证: MIT.

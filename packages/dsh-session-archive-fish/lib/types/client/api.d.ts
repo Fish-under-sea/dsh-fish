@@ -1,7 +1,3 @@
-/**
- * Same-origin HTTP client for the dsh-session-archive host routes.
- * @module @fish-under-sea/dsh-session-archive-fish/client/api
- */
 import type { ArchiveSessionRow, AutoPreviewView, BatchResponse, InventoryView, RunStats, SessionPreviewView } from '../core/types.ts';
 export declare class ArchiveApiError extends Error {
     readonly status: number;
@@ -18,5 +14,4 @@ export interface ArchiveApi {
     autoRun(kind: 'archive' | 'delete', currentSessionId?: string): Promise<RunStats>;
 }
 export declare function createArchiveApi(): ArchiveApi;
-/** Client-side type re-exports for component props. */
 export type { ArchiveSessionRow };

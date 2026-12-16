@@ -4,6 +4,14 @@
 
 ---
 
+## 4.0.0 (2026-12-16)
+
+- **Adapted to DSH `0.3.0-rc.2`**: all 5 members and the aggregate declare `engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"` (Node `^24.22.3 || >=26.13.1`, React `19.3.1`, Cordis `~4.2.0`, Schemastery `~3.20.0`). `3.1.0` stays un-deprecated on npm for `0.2.2` hosts.
+- **`dsh-web` forks synced to v0.4.27**: `dsh-usage-fish` and `dsh-session-archive-fish` synced with upstream `zhu1090093659/dsh-web` v0.4.27, porting `shared/` and `scripts/sync-shared.mjs` (21 generated copies committed for script-free publishing), adopting `DocumentStyles` isolation, `0.3` execution hosts, and pinned-session protection; added `sync-shared.mjs --check` to the release contract tests.
+- **AgentTeams synced to v0.1.34**: `dsh-agent-teams-fish` three-way merged to upstream `NanmiCoder/dsh-agent-teams` v0.1.34 (`meta().stylesheets` isolated styles, `TeamSessionPanel`, explicit avatar/ring sizes, `0.3.0` `spawn`/`fork` fixes), switched tool gating to `0.3.0-rc.2`'s `AgentToolRegistry` + `ctx.tools.include()` to preserve the Enable AgentTeam toggle, and synchronized with `Fish-under-sea/dsh-agent-teams-fish`.
+- **Fish-native plugins adapted for `0.3.0`**: `dsh-approval-guide` and `dsh-settings-nav-order` now expose `meta: () => ({ stylesheets })` for `DocumentStyles` style isolation with legacy fallbacks.
+- **Unified versioning**: all 5 members and the aggregate are bumped to **4.0.0** with exact dependency pins.
+
 ## 3.1.0 (2026-12-12)
 
 - **`dsh-ssh-fish` retired**: removed `packages/dsh-ssh-fish` from this repository; the bundle converges on **5 members** (Approval Guide, Settings Navigation, Usage Monitor, Session Archive, AgentTeams), with `cordis.patch.yml`, root dependencies, lockfile, and release contract tests updated in lockstep. `dsh-ssh-fish` is deprecated on npm and remains installable standalone (**3.0.1 is the last aggregate release that included it**). The remaining Issue #1 SSH host-key verification gap is no longer exposed by the bundle.

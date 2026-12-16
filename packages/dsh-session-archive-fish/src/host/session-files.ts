@@ -1,14 +1,21 @@
-/**
- * Session storage file layer: legacy jsonl.zstd directory discovery, segment
- * matching, path-safety checks, size accounting, and session-rdb sqlite row
- * deletion. The physical-delete boundary — every path removal here is
- * validated to stay inside the sessions root and never follows symlinks out.
- * @module @fish-under-sea/dsh-session-archive-fish/host/session-files
- */
 
+import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
+
+export const OFFICIAL_SQLITE_SEGMENTS_DIR = '.segments'
+
+export const OFFICIAL_SQLITE_APPLICATION_ID = 0x44535043
+
+export const OFFICIAL_SQLITE_USER_VERSION = 3
+
+/**
+ * All supported official `@deepseek-ai/dsh-session-persistence-sqlite` schema
+ * versions: v1 (frame layout, `traces.trace_uuid`), v2 (event-row layout,
+ * `sessions.session_id`), and v3 (event-row + cold archives, `sessions.session_id`).
+ */
+export const OFFICIAL_SQLITE_USER_VERSIONS: ReadonlySet<number> = new Set([1, 2, 3])
 
 /**
  * Canonical session id for one segment dir name. DSH persistence keys the
@@ -22,11 +29,8 @@ export function canonicalSessionId(segment: string): string {
 }
 
 export interface SessionDirIndex {
-  /** session id (as used in the archive set) -> absolute dir path. */
   byId: Map<string, string>
-  /** Summed file sizes per session id, when the dir exists. */
   sizes: Map<string, number>
-  /** Segment dirs that could not be read at all. */
   unreadable: string[]
 }
 
@@ -40,8 +44,10 @@ function dirSize(path: string): number {
   }
   for (const entry of entries) {
     try {
-      const stat = statSync(join(path, entry))
-      if (stat.isDirectory()) total += dirSize(join(path, entry))
+      const entryPath = join(path, entry)
+      const stat = lstatSync(entryPath)
+      if (stat.isSymbolicLink()) continue
+      if (stat.isDirectory()) total += dirSize(entryPath)
       else total += stat.size
     } catch {
       // A vanished entry contributes nothing.
@@ -50,13 +56,11 @@ function dirSize(path: string): number {
   return total
 }
 
-/** True when `child` is `root` itself or lies under it (realpath-ed, lexical). */
 export function isInside(root: string, child: string): boolean {
   const relative = relativeWithin(root, child)
   return relative !== undefined
 }
 
-/** Lexical relative path of `child` under `root`, or undefined when outside. */
 function relativeWithin(root: string, child: string): string | undefined {
   const rootAbs = resolve(root)
   const childAbs = resolve(child)
@@ -65,12 +69,6 @@ function relativeWithin(root: string, child: string): string | undefined {
   return childAbs.slice(rootAbs.length + 1)
 }
 
-/**
- * Scan the sessions root once and index every session dir. A session dir is
- * any directory under `<sessionsRoot>/<project>/` (the project key dirs are
- * the cwd-encoded ones). Symlinks are never followed into the index: a link
- * under the sessions root pointing outside is recorded as unreadable instead.
- */
 export function indexSessionDirs(sessionsRoot: string): SessionDirIndex {
   const index: SessionDirIndex = { byId: new Map(), sizes: new Map(), unreadable: [] }
   if (!existsSync(sessionsRoot)) return index
@@ -87,6 +85,9 @@ export function indexSessionDirs(sessionsRoot: string): SessionDirIndex {
     return index
   }
   for (const project of projectDirs) {
+    // Official SQLite segment storage lives under `<sessionsRoot>/.segments`;
+    // it is not a project directory and must never be scanned or deleted as one.
+    if (project === OFFICIAL_SQLITE_SEGMENTS_DIR) continue
     const projectPath = join(sessionsRoot, project)
     let entries: string[]
     try {
@@ -126,20 +127,85 @@ export function indexSessionDirs(sessionsRoot: string): SessionDirIndex {
   return index
 }
 
-/**
- * Resolve one session's storage dir against an index. Returns undefined when
- * the session has no legacy directory (rdb-stored or foreign).
- */
 export function findSessionDir(index: SessionDirIndex, id: string): string | undefined {
   return index.byId.get(id)
 }
 
-/** The session-rdb sqlite locations DSH/dsh-perf use, most likely first. */
 export function rdbDbPaths(dshHome: string): string[] {
   return [join(dshHome, 'sessions', 'sessions.sqlite'), join(dshHome, 'sessions.sqlite')]
 }
 
-/** The session-rdb fingerprint: application_id + user_version (dsh-perf contract). */
+export function officialSqliteDbPath(dshHome: string): string {
+  return join(dshHome, 'sessions', OFFICIAL_SQLITE_SEGMENTS_DIR, 'sessions.sqlite')
+}
+
+function officialSqliteSchemaVersion(db: DatabaseSync): number | undefined {
+  const appId = db.prepare('pragma application_id').get() as { application_id?: number } | undefined
+  const userVersion = db.prepare('pragma user_version').get() as { user_version?: number } | undefined
+  if (appId?.application_id !== OFFICIAL_SQLITE_APPLICATION_ID) return undefined
+  if (typeof userVersion?.user_version !== 'number') return undefined
+  return OFFICIAL_SQLITE_USER_VERSIONS.has(userVersion.user_version) ? userVersion.user_version : undefined
+}
+
+export function isOfficialSessionSqlite(dbPath: string): boolean {
+  if (!existsSync(dbPath)) return false
+  try {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      return officialSqliteSchemaVersion(db) !== undefined
+    } finally {
+      db.close()
+    }
+  } catch {
+    return false
+  }
+}
+
+export function readOfficialSqliteSessionIds(dbPath: string): Set<string> {
+  const ids = new Set<string>()
+  if (!existsSync(dbPath)) return ids
+  try {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const schemaVersion = officialSqliteSchemaVersion(db)
+      if (schemaVersion === undefined) return ids
+      if (schemaVersion >= 2) {
+        const rows = db.prepare('select session_id from sessions').all() as Array<{ session_id?: unknown }>
+        for (const row of rows) {
+          if (typeof row.session_id === 'string' && row.session_id.length > 0) {
+            ids.add(canonicalSessionId(row.session_id))
+          }
+        }
+      } else {
+        const rows = db.prepare('select trace_uuid from traces').all() as Array<{ trace_uuid?: unknown }>
+        for (const row of rows) {
+          if (typeof row.trace_uuid === 'string' && row.trace_uuid.length > 0) {
+            ids.add(canonicalSessionId(row.trace_uuid))
+          }
+        }
+      }
+    } finally {
+      db.close()
+    }
+  } catch {
+  }
+  return ids
+}
+
+export function hasOfficialSqliteMarker(dshHome: string, id: string, nativeId?: string): boolean {
+  const dir = join(dshHome, 'sessions', OFFICIAL_SQLITE_SEGMENTS_DIR)
+  if (!existsSync(dir)) return false
+  const canonical = canonicalSessionId(id)
+  const bare = canonical.startsWith('session-') ? canonical.slice('session-'.length) : canonical
+  const spellings = new Set<string>([canonical, bare])
+  if (nativeId !== undefined && nativeId.length > 0) spellings.add(nativeId)
+  for (const spelling of spellings) {
+    const hash = createHash('sha256').update(spelling).digest('hex')
+    if (existsSync(join(dir, `${hash}.json`))) return true
+  }
+  return false
+}
+
 export function isSessionRdb(dbPath: string): boolean {
   if (!existsSync(dbPath)) return false
   try {
@@ -156,11 +222,6 @@ export function isSessionRdb(dbPath: string): boolean {
   }
 }
 
-/**
- * Delete one session's rows from a session-rdb store. FK cascades remove the
- * event tables; returns true when a row was deleted, false when the session
- * was absent. Throws on storage errors (the caller converts to a failure).
- */
 export function deleteRdbSession(dbPath: string, id: string): boolean {
   const db = new DatabaseSync(dbPath)
   try {
@@ -174,7 +235,6 @@ export function deleteRdbSession(dbPath: string, id: string): boolean {
       try {
         db.exec('rollback')
       } catch {
-        // Rollback after a hard failure is best-effort.
       }
       throw error
     }
@@ -192,7 +252,7 @@ export function deleteRdbSession(dbPath: string, id: string): boolean {
 export function removeSessionDir(dirPath: string, sessionsRoot: string): void {
   const rootReal = realpathSync(sessionsRoot)
   const real = realpathSync(dirPath)
-  if (!isInside(rootReal, real)) {
+  if (real === rootReal || !isInside(rootReal, real)) {
     throw new Error(`refusing to remove '${dirPath}': outside the sessions root`)
   }
   rmSync(real, { recursive: true, force: false })

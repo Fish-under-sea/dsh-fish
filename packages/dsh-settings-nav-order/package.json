@@ -1,6 +1,6 @@
 {
   "name": "@fish-under-sea/dsh-settings-nav-order",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "icon": "./icon.png",
   "description": "DeepSeek Harness 设置导航与斜杠命令顺序重排、隐藏与分组插件：为 agent-teams、acp、acp-cache 补充图标与中文标题，支持自定义默认顺序偏好并将设置状态在 $DSH_HOME/dsh-settings-nav-order/state.json 持久化。",
   "type": "module",
@@ -30,8 +30,8 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=24.9",
-    "dsh": ">=0.2.2-rc.3 <0.3.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
   },
   "keywords": [
     "deepseek-harness",
@@ -48,7 +48,7 @@
   },
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.3 <0.3.0-0"
+      "dsh": ">=0.3.0-rc.2 <0.4.0-0"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"

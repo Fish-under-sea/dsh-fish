@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
 import { isUsageAllowed } from './access.ts'
+import type { HostConnectionReader } from './connection-trust.ts'
 import { writeJson } from './http.ts'
 import { isLedgerDateKey } from '../core/ledger.ts'
 import type { UsageDayResponse } from '../core/types.ts'
@@ -9,52 +10,31 @@ import type { UsageService } from './usage-service.ts'
 
 export const USAGE_API_PREFIX = '/api/dsh-usage'
 
-type AuthAwareWebRoute = WebRoute & { readonly auth?: 'anonymous' | 'required' | 'deny' }
 
-/**
- * Overview route: provider balances, plan quotas, and token usage totals.
- * Personal account data behind the family trust fence — loopback always
- * passes, and a live paired-device cookie passes too when remote-web-ui is
- * loaded (issue #1592: the sidebar usage panel reads this from a paired LAN
- * browser); every unpaired LAN request keeps its 403.
- * @param ctx - host context; may expose remoteWebUiPairing.
- * @param service - the usage service.
- * @returns the route.
- */
-export function makeUsageOverviewRoute(ctx: Context, service: UsageService): WebRoute {
-  const route: AuthAwareWebRoute = {
+export function makeUsageOverviewRoute(ctx: Context, service: UsageService, connection?: HostConnectionReader): WebRoute {
+  return {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/overview',
-    // Self-fenced by isUsageAllowed (loopback or live remote-web-ui paired device).
+    // Self-fenced: the Host must not pre-reject loopback or paired remote requests.
     auth: 'anonymous',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isUsageAllowed(ctx, req)) {
+      if (!isUsageAllowed(ctx, req, connection)) {
         writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
         return
       }
       writeJson(res, 200, service.overview(), { 'cache-control': 'no-store' })
     },
   }
-  return route
 }
 
-/**
- * One retained day route: `GET /api/dsh-usage/day?date=YYYY-MM-DD` answers
- * that local day's per-provider and per-model totals, so the section's day
- * pickers can show a past day instead of only today. Same trust fence as the
- * overview route, and a key that is not a real local date is refused with 400
- * rather than folded into a bogus day.
- * @param ctx - host context; may expose remoteWebUiPairing.
- * @param service - the usage service.
- * @returns the route.
- */
-export function makeUsageDayRoute(ctx: Context, service: UsageService): WebRoute {
-  const route: AuthAwareWebRoute = {
+
+export function makeUsageDayRoute(ctx: Context, service: UsageService, connection?: HostConnectionReader): WebRoute {
+  return {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/day',
     auth: 'anonymous',
     handler: (req: IncomingMessage, res: ServerResponse): void => {
-      if (!isUsageAllowed(ctx, req)) {
+      if (!isUsageAllowed(ctx, req, connection)) {
         writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
         return
       }
@@ -66,23 +46,16 @@ export function makeUsageDayRoute(ctx: Context, service: UsageService): WebRoute
       writeJson(res, 200, { ok: true, day: service.day(date) } satisfies UsageDayResponse, { 'cache-control': 'no-store' })
     },
   }
-  return route
 }
 
-/**
- * Manual refresh: forces one probe cycle now and answers with the fresh
- * overview. Same trust fence as the overview route.
- * @param ctx - host context; may expose remoteWebUiPairing.
- * @param service - the usage service.
- * @returns the route.
- */
-export function makeUsageRefreshRoute(ctx: Context, service: UsageService): WebRoute {
-  const route: AuthAwareWebRoute = {
+
+export function makeUsageRefreshRoute(ctx: Context, service: UsageService, connection?: HostConnectionReader): WebRoute {
+  return {
     kind: 'exact',
     path: USAGE_API_PREFIX + '/refresh',
     auth: 'anonymous',
     handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (!isUsageAllowed(ctx, req)) {
+      if (!isUsageAllowed(ctx, req, connection)) {
         writeJson(res, 403, { ok: false, error: 'forbidden: loopback-only' })
         return
       }
@@ -99,5 +72,4 @@ export function makeUsageRefreshRoute(ctx: Context, service: UsageService): WebR
       writeJson(res, 200, service.overview(), { 'cache-control': 'no-store' })
     },
   }
-  return route
 }

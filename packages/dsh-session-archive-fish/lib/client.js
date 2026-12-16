@@ -8,7 +8,6 @@ window.__ModuleLoader__.load({
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		//#region src/core/cascade.ts
-		/** All descendants of one id via the `childIds` edges (excluding the id itself). */
 		function descendantsOf(rows, id) {
 			const childIds = /* @__PURE__ */ new Map();
 			for (const row of rows) childIds.set(row.id, row.childIds);
@@ -40,7 +39,6 @@ window.__ModuleLoader__.load({
 			const skippedIds = /* @__PURE__ */ new Set();
 			const directSet = new Set(directIds);
 			const seenDirect = /* @__PURE__ */ new Set();
-			/** Record one skip once: an id reachable through several families stays single. */
 			const pushSkipped = (entry) => {
 				if (skippedIds.has(entry.id)) return;
 				skippedIds.add(entry.id);
@@ -96,27 +94,12 @@ window.__ModuleLoader__.load({
 				totalBytes
 			};
 		}
-		/**
-		* Precedence among the protection facts that can cover one session, ordered
-		* exactly like the host's authoritative map: a live-store attachment outranks
-		* the feed's `running` flag, the session being viewed outranks an attachment,
-		* and an in-flight operation outranks everything else. {@link planDelete}
-		* reports one reason per id, so the browser half must resolve a conflict the
-		* same way or its skip list would disagree with the host's.
-		*/
 		const PROTECTION_RANK = {
 			running: 1,
 			attached: 2,
 			current: 3,
 			"in-flight": 4
 		};
-		/**
-		* Protected-reason map for preview surfaces. `running` and `current` are facts
-		* the browser half observes itself; `attached` and `in-flight` come from the
-		* row's {@link ArchiveSessionRow.hostProtectedReason}, which an older host does
-		* not send — those rows simply stay unprotected here, and the host still
-		* refuses them authoritatively.
-		*/
 		function clientProtectedReason(rows, currentSessionId) {
 			const map = /* @__PURE__ */ new Map();
 			const mark = (id, reason) => {
@@ -131,18 +114,12 @@ window.__ModuleLoader__.load({
 			if (currentSessionId !== void 0 && currentSessionId !== "") mark(currentSessionId, "current");
 			return map;
 		}
-		/**
-		* True when the host protects every selected session. The batch delete
-		* affordance is disabled in exactly that case: a selection the host would skip
-		* whole has nothing left to act on.
-		*/
 		function selectionFullyProtected(ids, protectedReason) {
 			return ids.length > 0 && ids.every((id) => protectedReason.has(id));
 		}
 		//#endregion
 		//#region src/client/api.ts
 		const DEFAULT_TIMEOUT_MS = 3e4;
-		/** Batch deletes of thousands of sessions can take a while server-side. */
 		const BATCH_TIMEOUT_MS = 3e5;
 		var ArchiveApiError = class extends Error {
 			status;
@@ -201,12 +178,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/core/selection.ts
-		/**
-		* The section opens on the ARCHIVED view (the management surface's primary
-		* audience) with pagination at 20 rows per page. Filtering/sorting resets to
-		* the first page; selection always spans the complete filtered set, never
-		* just the current page.
-		*/
 		const DEFAULT_FILTER_STATE = {
 			status: "archived",
 			workspaceId: "any",
@@ -276,12 +247,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/archive-store.ts
-		/**
-		* Browser-side store for the session-archive section: inventory, filters,
-		* selection (as an id array — store drafts are plain data), batch progress,
-		* preview lifecycle, and the delete-confirmation state.
-		* @module @fish-under-sea/dsh-session-archive-fish/client/archive-store
-		*/
 		function createArchiveStore() {
 			return (0, _deepseek_ai_dsh_client_store.defineStore)({
 				init: () => ({
@@ -386,9 +351,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/archive-controller.ts
-		/** Max sessions per HTTP chunk: bounded work per request, no per-row spam. */
 		const CHUNK_SIZE = 200;
-		/** Partition delete targets into family-intact chunks of at most CHUNK_SIZE. */
 		function chunkDeleteTargets(rows, targets) {
 			const childIds = /* @__PURE__ */ new Map();
 			for (const row of rows) childIds.set(row.id, row.childIds);
@@ -423,7 +386,6 @@ window.__ModuleLoader__.load({
 			if (current.length > 0) chunks.push(current);
 			return chunks;
 		}
-		/** Plain fixed-size chunking for archive/unarchive. */
 		function chunkPlain(ids, size = CHUNK_SIZE) {
 			const chunks = [];
 			for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size));
@@ -438,7 +400,6 @@ window.__ModuleLoader__.load({
 				this.store = deps.store ?? createArchiveStore().create();
 				this.sessions = deps.sessions;
 			}
-			/** The main-view Session id from the sessions face, when available. */
 			getCurrentSessionId() {
 				try {
 					return this.sessions?.current?.();
@@ -468,7 +429,6 @@ window.__ModuleLoader__.load({
 			protectedReason() {
 				return clientProtectedReason(this.store.getSnapshot().inventory?.rows ?? [], this.currentSessionId());
 			}
-			/** The delete plan the confirm dialog shows, from the current snapshot. */
 			planDeleteFor(directIds) {
 				const rows = this.store.getSnapshot().inventory?.rows ?? [];
 				const plan = planDelete(rows, directIds, clientProtectedReason(rows, this.currentSessionId()));
@@ -490,7 +450,6 @@ window.__ModuleLoader__.load({
 					strong
 				});
 			}
-			/** Execute one batch kind over explicit ids, updating progress per chunk. */
 			async runBatch(kind, directIds) {
 				const rows = this.store.getSnapshot().inventory?.rows ?? [];
 				const actions = this.store.actions;
@@ -543,7 +502,6 @@ window.__ModuleLoader__.load({
 					} catch {}
 				}
 			}
-			/** Retry only the failed ids of the last batch, same kind. */
 			async retryFailed() {
 				const batch = this.store.getSnapshot().batch;
 				if (batch === null || batch.running) return;
@@ -592,24 +550,14 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/main-session.ts
-		/**
-		* Resolve the Session the main view currently shows.
-		*
-		* Reads the catalog's rows rather than a per-id retain-info source: ownership
-		* counts ride the list snapshot, so this neither allocates observers nor opens
-		* history, and a subscription to the list still fires when the selection moves.
-		* @param byId - the session catalog's rows (`SessionListState.byId`), when available.
-		* @returns the main-view session id, or undefined when the main view shows none.
-		*/
+		/** Reads the list snapshot so selection changes stay observable without per-id observers or history. */
 		function mainViewSessionId(byId) {
 			if (byId === void 0 || byId === null) return void 0;
 			for (const row of Object.values(byId)) if (row !== void 0 && (row.retainedBy?.mainView ?? 0) > 0) return row.id;
 		}
 		//#endregion
 		//#region src/client/locales.ts
-		/** Dictionary namespace this package registers. */
 		const NS = "dsh-web-ui-session-archive";
-		/** Chinese copy (key source). */
 		const zh = {
 			"arch.nav": "已归档会话",
 			"arch.title": "会话归档管理",
@@ -701,6 +649,7 @@ window.__ModuleLoader__.load({
 			"arch.reason.not-found": "会话不存在",
 			"arch.reason.already-archived": "会话已归档",
 			"arch.reason.not-archived": "会话未归档",
+			"arch.reason.pinned": "会话已置顶，不参与自动归档",
 			"arch.reason.family-protected": "会话族中存在受保护成员，已整族跳过",
 			"arch.reason.unreadable": "无法读取会话数据",
 			"arch.reason.missing-seam": "当前 SDK 环境不支持该操作",
@@ -740,7 +689,6 @@ window.__ModuleLoader__.load({
 			"arch.time.unknown": "未知",
 			"arch.current.badge": "当前"
 		};
-		/** English mirror (same key set). */
 		const en = {
 			"arch.nav": "Archived sessions",
 			"arch.title": "Session Archive Manager",
@@ -832,6 +780,7 @@ window.__ModuleLoader__.load({
 			"arch.reason.not-found": "Session not found",
 			"arch.reason.already-archived": "Session already archived",
 			"arch.reason.not-archived": "Session is not archived",
+			"arch.reason.pinned": "Session is pinned and excluded from automatic archiving",
 			"arch.reason.family-protected": "Family contains a protected member; the whole family was skipped",
 			"arch.reason.unreadable": "Session data unreadable",
 			"arch.reason.missing-seam": "Not supported by the current SDK environment",
@@ -871,41 +820,13 @@ window.__ModuleLoader__.load({
 			"arch.time.unknown": "unknown",
 			"arch.current.badge": "current"
 		};
-		/**
-		* Unwired fallback dictionary, picked by the document language at call time.
-		* A zh/en-only pick, so it can only ever answer the two languages this
-		* package ships: it stays in force exactly while the locale service seat
-		* below is unwired.
-		*/
 		function dictionary() {
 			return (typeof document !== "undefined" && document.documentElement.lang !== "" ? document.documentElement.lang : "zh").toLowerCase().startsWith("zh") ? zh : en;
 		}
-		/**
-		* Locale-service translate seat, wired by the browser apply() through
-		* ctx.locale.bind(NS) (setRuntimeTranslate). The bound function resolves the
-		* ACTIVE language at call time, so every card surface reads the dictionary
-		* the host currently serves: this package's zh/en plus any language a pack
-		* registers for this namespace (dsh-i18n's ru), walked along that language's
-		* declared fallback chain. Reading the document language instead sent every
-		* non-en language into the zh branch, which left the card body Chinese while
-		* the nav label of the same namespace localized correctly.
-		*
-		* Undefined until wired, so the document-language fallback above stays in
-		* force when the locale service is absent or a caller runs before the
-		* plugin mounts.
-		*/
 		let runtimeT;
-		/**
-		* Wire the locale-service translate seat; pass undefined to restore the
-		* document-language fallback.
-		*/
 		function setRuntimeTranslate(translate) {
 			runtimeT = translate;
 		}
-		/**
-		* Translate a key with optional `{name}` template params in the active
-		* language; a missing key degrades to the key itself.
-		*/
 		function t(key, params) {
 			if (runtimeT !== void 0) return runtimeT(key, params);
 			let text = dictionary()[key] ?? key;
@@ -914,15 +835,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:packages/dsh-session-archive-fish/src/client/archive.module.css.mjs
-		const css = "._8WvOUG_root{color:var(--dsw-alias-label-primary,#1f2328);flex-direction:column;gap:12px;font-size:13px;line-height:1.5;display:flex}._8WvOUG_root input[type=checkbox]{accent-color:var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_header{justify-content:space-between;align-items:center;gap:8px;display:flex}._8WvOUG_headerTitle{align-items:baseline;gap:10px;min-width:0;display:flex}._8WvOUG_title{font-size:15px;font-weight:600}._8WvOUG_count{color:var(--dsw-alias-label-secondary,#57606a);font-size:12px}._8WvOUG_button{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);cursor:pointer;border-radius:8px;padding:4px 12px;transition:background-color .14s,border-color .14s,color .14s}._8WvOUG_button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_button:disabled{opacity:.45;cursor:default}._8WvOUG_dangerButton{background:var(--dsw-alias-state-error-primary,#d64545);color:var(--dsw-alias-label-primary-inverted,#fff);cursor:pointer;border:1px solid #0000;border-radius:8px;padding:4px 12px;transition:filter .14s}._8WvOUG_dangerButton:hover:not(:disabled){filter:brightness(1.08)}._8WvOUG_dangerButton:disabled{opacity:.45;cursor:default}._8WvOUG_linkButton{color:var(--dsw-alias-label-primary-bluish,var(--dsw-alias-button-primary-fill,#4a6cf7));cursor:pointer;background:0 0;border:0;border-radius:6px;padding:3px 8px;font-size:12px;transition:background-color .14s}._8WvOUG_linkButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_linkButton:disabled{opacity:.45;cursor:default}._8WvOUG_linkDanger{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_linkDanger:hover:not(:disabled){background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 10%, transparent)}._8WvOUG_errorBanner{border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 30%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 8%, transparent);color:var(--dsw-alias-state-error-primary,#d64545);border-radius:8px;align-items:center;gap:8px;padding:8px 12px;display:flex}._8WvOUG_toolbar{flex-wrap:wrap;align-items:center;gap:8px;display:flex}._8WvOUG_tabs{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 6%, transparent);border-radius:8px;gap:2px;padding:2px;display:inline-flex}._8WvOUG_tab{color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;background:0 0;border:0;border-radius:6px;padding:3px 12px;transition:background-color .14s,color .14s,box-shadow .14s}._8WvOUG_tab:hover{color:var(--dsw-alias-label-primary,#1f2328)}._8WvOUG_tabActive{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);box-shadow:var(--dsw-shadow-lv1,0 1px 3px #0000001f);font-weight:600}._8WvOUG_selectWrap{display:inline-flex;position:relative}._8WvOUG_select{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);min-width:128px;color:var(--dsw-alias-label-primary,#1f2328);cursor:pointer;text-align:left;border-radius:8px;justify-content:space-between;align-items:center;gap:8px;padding:4px 10px;transition:border-color .14s;display:inline-flex}._8WvOUG_select:hover{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 28%, transparent)}._8WvOUG_selectValue{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}._8WvOUG_selectChevron{color:var(--dsw-alias-label-tertiary,#8c959f);flex:none;transition:transform .14s}._8WvOUG_selectChevronOpen{transform:rotate(180deg)}._8WvOUG_popup{z-index:30;border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-overlay,#fff);backdrop-filter:blur(20px)saturate(160%);min-width:100%;box-shadow:var(--dsw-shadow-lv3,0 16px 48px #00000038);border-radius:10px;max-height:280px;padding:4px;animation:.12s _8WvOUG_popupIn;position:absolute;top:calc(100% + 4px);left:0;overflow:auto}._8WvOUG_groupLabel{color:var(--dsw-alias-label-tertiary,#8c959f);white-space:nowrap;padding:6px 10px 2px;font-size:11px;font-weight:600}._8WvOUG_option{cursor:pointer;white-space:nowrap;color:var(--dsw-alias-label-primary,#1f2328);border-radius:6px;justify-content:space-between;align-items:center;gap:10px;padding:5px 10px;display:flex}._8WvOUG_optionActive{background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_optionCheck{color:var(--dsw-alias-button-primary-fill,#4a6cf7);flex:none}@keyframes _8WvOUG_popupIn{0%{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}._8WvOUG_search{flex:160px;min-width:140px}._8WvOUG_search::placeholder{color:var(--dsw-alias-label-tertiary,#8c959f)}._8WvOUG_checkLabel{cursor:pointer;align-items:center;gap:5px;display:inline-flex}._8WvOUG_selectionBar{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-2,#f2f4f7);border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;display:flex}._8WvOUG_selectedCount{font-weight:600}._8WvOUG_batchActions{gap:8px;margin-left:auto;display:inline-flex}._8WvOUG_holdNote{color:var(--dsw-alias-state-warn-primary,#b45309);font-size:12px}._8WvOUG_list{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:var(--dsw-shadow-lv1,0 1px 3px #00000014);border-radius:10px;flex-direction:column;display:flex;overflow:hidden}._8WvOUG_empty{text-align:center;color:var(--dsw-alias-label-tertiary,#8c959f);padding:36px 24px}._8WvOUG_row{border-bottom:1px solid var(--dsw-alias-border-l1,#e1e5ea);align-items:flex-start;gap:10px;padding:10px 12px;transition:background-color .14s;display:flex}._8WvOUG_row:last-child{border-bottom:0}._8WvOUG_row:hover{background:var(--dsw-alias-interactive-bg-hover,#0000000a)}._8WvOUG_rowSelected{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 10%, transparent);box-shadow:inset 3px 0 0 0 var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_rowSelected:hover{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 14%, transparent)}._8WvOUG_rowMain{flex-direction:column;flex:1;gap:4px;min-width:0;display:flex}._8WvOUG_rowTitleLine{flex-wrap:wrap;align-items:center;gap:6px;display:flex}._8WvOUG_rowTitle{overflow-wrap:anywhere;font-weight:600}._8WvOUG_rowMeta{color:var(--dsw-alias-label-secondary,#57606a);flex-wrap:wrap;gap:4px 12px;font-size:12px;display:flex}._8WvOUG_rowId{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 7%, transparent);overflow-wrap:anywhere;border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace;font-size:11px}._8WvOUG_rowActions{white-space:nowrap;flex-direction:row;align-items:center;gap:2px;display:flex}._8WvOUG_chip{white-space:nowrap;border:1px solid #0000;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500}._8WvOUG_chipSuccess{color:var(--dsw-alias-state-success-primary,#2f9e6e);background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#2f9e6e) 12%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary,#2f9e6e) 24%, transparent)}._8WvOUG_chipWarn{color:var(--dsw-alias-state-warn-primary,#b45309);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#b45309) 12%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#b45309) 24%, transparent)}._8WvOUG_chipDanger{color:var(--dsw-alias-state-error-primary,#d64545);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 10%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 26%, transparent)}._8WvOUG_chipBusiness{color:var(--dsw-alias-state-business-primary,#4a5fa8);background:color-mix(in srgb, var(--dsw-alias-state-business-primary,#4a5fa8) 10%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary,#4a5fa8) 22%, transparent)}._8WvOUG_chipNeutral{color:var(--dsw-alias-label-secondary,#57606a);background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 6%, transparent)}._8WvOUG_issueText{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_muted{color:var(--dsw-alias-label-secondary,#57606a)}._8WvOUG_failText{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_moreRow{justify-content:center;align-items:center;gap:10px;padding:10px;display:flex}._8WvOUG_overlay{background:var(--dsw-alias-bg-mask-1,#0f121980);backdrop-filter:var(--dsw-mask-blur,blur(10px));z-index:1000;justify-content:center;align-items:center;padding:16px;animation:.16s _8WvOUG_overlayIn;display:flex;position:fixed;inset:0}._8WvOUG_modal{box-sizing:border-box;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);border:1px solid var(--dsw-alias-border-l2,#d0d7de);width:min(560px,94vw);max-height:min(82vh,100% - 32px);box-shadow:var(--dsw-shadow-lv3,0 16px 48px #00000038);border-radius:14px;outline:none;flex-direction:column;gap:12px;padding:18px 20px;animation:.18s _8WvOUG_modalIn;display:flex;overflow:hidden}._8WvOUG_modalDanger{border-top:3px solid var(--dsw-alias-state-error-primary,#d64545);border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 40%, transparent)}._8WvOUG_modalWide{width:min(680px,94vw)}._8WvOUG_modalTitle{flex:none;font-size:15px;font-weight:600}._8WvOUG_modalDanger ._8WvOUG_modalTitle{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_modalActions{flex:none;justify-content:flex-end;gap:8px;margin-top:auto;display:flex}@keyframes _8WvOUG_overlayIn{0%{opacity:0}to{opacity:1}}@keyframes _8WvOUG_modalIn{0%{opacity:0;transform:translateY(8px)scale(.98)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){._8WvOUG_overlay,._8WvOUG_modal,._8WvOUG_popup{animation:none}._8WvOUG_button,._8WvOUG_tab,._8WvOUG_linkButton,._8WvOUG_row,._8WvOUG_select,._8WvOUG_selectChevron{transition:none}}._8WvOUG_confirmBody{flex-direction:column;flex:auto;gap:5px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_confirmLine{color:var(--dsw-alias-label-secondary,#57606a)}._8WvOUG_confirmTotal{color:var(--dsw-alias-state-error-primary,#d64545);padding:3px 0;font-size:14px;font-weight:700}._8WvOUG_dangerCallout{border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 26%, transparent);border-left:3px solid var(--dsw-alias-state-error-primary,#d64545);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 7%, transparent);color:var(--dsw-alias-state-error-primary,#d64545);border-radius:8px;margin-top:4px;padding:9px 12px;font-weight:600}._8WvOUG_ackRow{border:1px dashed color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 40%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 5%, transparent);cursor:pointer;border-radius:8px;align-items:center;gap:8px;margin-top:4px;padding:8px 10px;display:flex}._8WvOUG_batchBody{flex-direction:column;flex:auto;gap:8px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_progressBar{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 10%, transparent);border-radius:999px;height:8px;overflow:hidden}._8WvOUG_progressFill{border-radius:inherit;background:var(--dsw-alias-button-primary-fill,#4a6cf7);height:100%;transition:width .2s}._8WvOUG_progressFillDanger{background:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_batchStats{color:var(--dsw-alias-label-secondary,#57606a);flex-wrap:wrap;gap:4px 14px;font-size:12px;display:flex}._8WvOUG_batchList{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);border-radius:8px;flex-direction:column;gap:4px;max-height:200px;margin:0;padding:8px 12px;font-size:12px;list-style:none;display:flex;overflow:auto}._8WvOUG_batchList li{align-items:baseline;gap:8px;display:flex}._8WvOUG_previewBody{flex-direction:column;flex:auto;gap:8px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_previewMeta{color:var(--dsw-alias-label-secondary,#57606a);flex-direction:column;gap:4px;font-size:12px;display:flex}._8WvOUG_previewSection{color:var(--dsw-alias-label-primary,#1f2328);font-weight:600}._8WvOUG_previewList{flex-direction:column;gap:6px;max-height:280px;margin:0;padding:0;list-style:none;display:flex;overflow:auto}._8WvOUG_previewList li{overflow-wrap:anywhere;border-radius:8px;gap:8px;padding:8px 10px;display:flex}._8WvOUG_previewUser{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 9%, transparent)}._8WvOUG_previewAssistant{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 4%, transparent)}._8WvOUG_previewRole{text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-secondary,#57606a);flex:none;padding-top:2px;font-size:10px;font-weight:700}._8WvOUG_previewUser ._8WvOUG_previewRole{color:var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_autoPanel{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-2,#f2f4f7);border-radius:10px;flex-direction:column;gap:8px;padding:12px 14px;display:flex}._8WvOUG_autoTitle{font-weight:600}._8WvOUG_autoRow{flex-wrap:wrap;align-items:center;gap:12px;display:flex}._8WvOUG_autoActions{flex-wrap:wrap;gap:8px;display:flex}._8WvOUG_daysRow{align-items:center;gap:6px;display:inline-flex}._8WvOUG_daysInput{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);width:76px;color:var(--dsw-alias-label-primary,#1f2328);border-radius:8px;padding:3px 8px;transition:border-color .14s}._8WvOUG_inputInvalid{border-color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_autoPreviewBox{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-1,#fff);border-radius:8px;flex-direction:column;gap:4px;padding:10px 12px;display:flex}._8WvOUG_autoStats{color:var(--dsw-alias-label-secondary,#57606a);flex-direction:column;gap:3px;font-size:12px;display:flex}._8WvOUG_autoBasis{color:var(--dsw-alias-label-secondary,#57606a);border-top:1px solid var(--dsw-alias-border-l1,#e1e5ea);padding-top:8px;font-size:12px;line-height:1.6}._8WvOUG_button:focus-visible,._8WvOUG_dangerButton:focus-visible,._8WvOUG_linkButton:focus-visible,._8WvOUG_tab:focus-visible,._8WvOUG_select:focus-visible,._8WvOUG_search:focus-visible,._8WvOUG_daysInput:focus-visible{outline:2px solid color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 60%, transparent);outline-offset:1px}@media (width<=640px){._8WvOUG_batchActions{width:100%;margin-left:0}}";
-		const tagId = "@fish-under-sea/dsh-session-archive-fish/packages/dsh-session-archive-fish/src/client/archive.module.css";
-		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
-			const tag = document.createElement("style");
-			tag.dataset.plugin = "@fish-under-sea/dsh-session-archive-fish";
-			tag.dataset.pluginCss = tagId;
-			tag.textContent = css;
-			document.head.appendChild(tag);
-		}
 		var archive_module_css_default = {
 			"ackRow": "_8WvOUG_ackRow",
 			"autoActions": "_8WvOUG_autoActions",
@@ -1014,15 +926,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/dialogs.tsx
-		/**
-		* Dialog surfaces for the session-archive section: the physical-delete
-		* confirmation (with family cascade accounting and a strong second
-		* confirmation for large deletes), the live batch progress, and the
-		* session preview. All dialogs are keyboard-accessible (Esc closes, focus
-		* moves in on open and back on close) and render with role=dialog.
-		* @module @fish-under-sea/dsh-session-archive-fish/client/dialogs
-		*/
-		/** Human-readable byte size. */
 		function formatBytes(bytes) {
 			if (bytes === void 0 || !Number.isFinite(bytes) || bytes <= 0) return "0 B";
 			const units = [
@@ -1048,7 +951,6 @@ window.__ModuleLoader__.load({
 				return String(ms);
 			}
 		}
-		/** Shared modal shell: focus on open, Esc to close, restore focus after. */
 		function Modal({ title, onClose, children, danger, wide }) {
 			const ref = (0, react.useRef)(null);
 			(0, react.useEffect)(() => {
@@ -1088,7 +990,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** Delete confirmation with full cascade accounting. */
 		function DeleteConfirmDialog(props) {
 			const [acknowledged, setAcknowledged] = (0, react.useState)(false);
 			const needCheck = props.state.strong;
@@ -1151,7 +1052,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** Live batch progress with per-session skip/fail reasons. */
 		function BatchDialog(props) {
 			const { batch } = props;
 			const failed = batch.results.filter((result) => result.status === "failed");
@@ -1228,7 +1128,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** Session preview: basic info + a tolerant conversation excerpt. */
 		function PreviewDialog(props) {
 			const { preview } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Modal, {
@@ -1304,14 +1203,6 @@ window.__ModuleLoader__.load({
 		const AUTO_DELETE_DAYS_MAX = 3650;
 		//#endregion
 		//#region src/client/AutoSettings.tsx
-		/**
-		* The automatic-maintenance settings panel inside the session-archive
-		* section: independent auto-archive / auto-delete switches with day
-		* thresholds (validated locally before save), candidate previews, manual
-		* run-now buttons, and the persisted last-run/next-check status.
-		* @module @fish-under-sea/dsh-session-archive-fish/client/AutoSettings
-		*/
-		/** One validated day-threshold input; invalid values are never saved. */
 		function DaysInput(props) {
 			const [text, setText] = (0, react.useState)(null);
 			const effective = text ?? (props.value === void 0 ? "" : String(props.value));
@@ -1530,14 +1421,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/Select.tsx
-		/**
-		* Themed dropdown select for the section toolbar: a trigger button plus an
-		* absolutely positioned listbox popup, replacing the unstyleable native
-		* <select>. Keyboard complete (arrows, Home/End, Enter, Esc), closes on
-		* outside pointer down, optional group headers render non-selectable.
-		* @module @fish-under-sea/dsh-session-archive-fish/client/Select
-		*/
-		/** Grouped view of the option list preserving first-appearance group order. */
 		function groupOptions(options) {
 			const groups = [];
 			options.forEach((option, index) => {
@@ -1693,14 +1576,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/SessionArchiveCard.tsx
-		/**
-		* The 会话归档管理 first-level settings section: full inventory list with
-		* filters/search/sort, cross-result multi-select, batch archive/unarchive/
-		* physical delete with progress and per-session reasons, session preview,
-		* and the automatic-maintenance settings panel.
-		* @module @fish-under-sea/dsh-session-archive-fish/client/SessionArchiveCard
-		*/
-		/** Row status chips: the conjunction of running/blank/archived facts. */
 		function statusChips(row, currentId) {
 			const chips = [];
 			if (row.running) chips.push({
@@ -2140,7 +2015,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/settings-entry-form.ts
-		/** The snapshot a form reports before the Host has answered with this entry. */
 		function pendingSnapshot() {
 			return {
 				status: "loading",
@@ -2151,13 +2025,6 @@ window.__ModuleLoader__.load({
 				writable: false
 			};
 		}
-		/**
-		* Create a settings form bound to the profile entry id this Host serves, and
-		* rebound whenever the shared describe mirror names a different one of this
-		* package's rows.
-		* @param options - the shared forms service and this package's candidate row ids.
-		* @returns a form delegating to the currently resolved entry's own form.
-		*/
 		function createServedEntryForm(options) {
 			const { forms, entryIds } = options;
 			const fallbackId = entryIds[0];
@@ -2167,16 +2034,12 @@ window.__ModuleLoader__.load({
 			let bound;
 			let offBound;
 			let snapshot = pendingSnapshot();
-			/** Republish: the delegated snapshot when one is bound, the pending one otherwise. */
 			const publish = () => {
 				if (bound !== void 0) snapshot = bound.getSnapshot();
 				for (const listener of [...listeners]) listener();
 			};
 			/**
-			* The entry id the mirror currently justifies. An unanswered or empty mirror
-			* is not evidence of absence, so it keeps the first candidate; a mirror that
-			* answers without any of this package's rows leaves the namespace itself.
-			* @returns the entry id to bind.
+			* Keeps the first candidate while the mirror is unanswered; falls back to the namespace only after an answered mirror omits every candidate.
 			*/
 			const resolve = () => {
 				let served;
@@ -2188,7 +2051,6 @@ window.__ModuleLoader__.load({
 				if (served === void 0 || served.length === 0) return fallbackId;
 				return entryIds.find((id) => served.includes(id)) ?? namespaceId;
 			};
-			/** Bind (or rebind) the resolved entry's form; a no-op while it is unchanged. */
 			const bind = () => {
 				const target = resolve();
 				if (target === boundId) return;
@@ -2229,15 +2091,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/index.ts
-		/**
-		* Settings this section edits. The family binder (`ctx.get('webUiSettings')`)
-		* resolves it onto the row's profile entry id — `web-ui-session-archive` under
-		* the aggregate, `session-archive` standalone — while a deployment without the
-		* group plugin binds the entry id the describe mirror justifies, rebound as soon
-		* as the mirror answers.
-		*/
 		const ARCHIVE_SETTINGS_NS = "session-archive";
-		/** Profile entry ids this package's patch rows carry, most likely first. */
 		const ARCHIVE_ENTRY_IDS = ["web-ui-session-archive", ARCHIVE_SETTINGS_NS];
 		/**
 		* Section id and nav position this plugin seats. The id is the plugin's own
@@ -2251,7 +2105,6 @@ window.__ModuleLoader__.load({
 		*/
 		const SECTION_ID = "dsh-session-archive";
 		const SECTION_ORDER = 25;
-		/** Required services. */
 		const inject = [
 			"slots",
 			"locale",
@@ -2260,12 +2113,6 @@ window.__ModuleLoader__.load({
 			"remote",
 			"sessions"
 		];
-		/**
-		* Client plugin body: register dictionaries and seat the settings section.
-		* The controller and store live with the apply body, so the last inventory
-		* renders instantly when the section is reopened.
-		* @param ctx - client root context.
-		*/
 		function apply(ctx) {
 			ctx.effect(() => {
 				try {
@@ -2331,7 +2178,8 @@ window.__ModuleLoader__.load({
 		exports.apply = apply;
 		exports.inject = inject;
 		return module.exports;
-	}
+	},
+	meta: () => ({ stylesheets: { "packages/dsh-session-archive-fish/src/client/archive.module.css": { text: () => "._8WvOUG_root{color:var(--dsw-alias-label-primary,#1f2328);flex-direction:column;gap:12px;font-size:13px;line-height:1.5;display:flex}._8WvOUG_root input[type=checkbox]{accent-color:var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_header{justify-content:space-between;align-items:center;gap:8px;display:flex}._8WvOUG_headerTitle{align-items:baseline;gap:10px;min-width:0;display:flex}._8WvOUG_title{font-size:15px;font-weight:600}._8WvOUG_count{color:var(--dsw-alias-label-secondary,#57606a);font-size:12px}._8WvOUG_button{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);cursor:pointer;border-radius:8px;padding:4px 12px;transition:background-color .14s,border-color .14s,color .14s}._8WvOUG_button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_button:disabled{opacity:.45;cursor:default}._8WvOUG_dangerButton{background:var(--dsw-alias-state-error-primary,#d64545);color:var(--dsw-alias-label-primary-inverted,#fff);cursor:pointer;border:1px solid #0000;border-radius:8px;padding:4px 12px;transition:filter .14s}._8WvOUG_dangerButton:hover:not(:disabled){filter:brightness(1.08)}._8WvOUG_dangerButton:disabled{opacity:.45;cursor:default}._8WvOUG_linkButton{color:var(--dsw-alias-label-primary-bluish,var(--dsw-alias-button-primary-fill,#4a6cf7));cursor:pointer;background:0 0;border:0;border-radius:6px;padding:3px 8px;font-size:12px;transition:background-color .14s}._8WvOUG_linkButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_linkButton:disabled{opacity:.45;cursor:default}._8WvOUG_linkDanger{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_linkDanger:hover:not(:disabled){background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 10%, transparent)}._8WvOUG_errorBanner{border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 30%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 8%, transparent);color:var(--dsw-alias-state-error-primary,#d64545);border-radius:8px;align-items:center;gap:8px;padding:8px 12px;display:flex}._8WvOUG_toolbar{flex-wrap:wrap;align-items:center;gap:8px;display:flex}._8WvOUG_tabs{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 6%, transparent);border-radius:8px;gap:2px;padding:2px;display:inline-flex}._8WvOUG_tab{color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;background:0 0;border:0;border-radius:6px;padding:3px 12px;transition:background-color .14s,color .14s,box-shadow .14s}._8WvOUG_tab:hover{color:var(--dsw-alias-label-primary,#1f2328)}._8WvOUG_tabActive{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);box-shadow:var(--dsw-shadow-lv1,0 1px 3px #0000001f);font-weight:600}._8WvOUG_selectWrap{display:inline-flex;position:relative}._8WvOUG_select{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);min-width:128px;color:var(--dsw-alias-label-primary,#1f2328);cursor:pointer;text-align:left;border-radius:8px;justify-content:space-between;align-items:center;gap:8px;padding:4px 10px;transition:border-color .14s;display:inline-flex}._8WvOUG_select:hover{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 28%, transparent)}._8WvOUG_selectValue{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}._8WvOUG_selectChevron{color:var(--dsw-alias-label-tertiary,#8c959f);flex:none;transition:transform .14s}._8WvOUG_selectChevronOpen{transform:rotate(180deg)}._8WvOUG_popup{z-index:30;border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-overlay,#fff);backdrop-filter:blur(20px)saturate(160%);min-width:100%;box-shadow:var(--dsw-shadow-lv3,0 16px 48px #00000038);border-radius:10px;max-height:280px;padding:4px;animation:.12s _8WvOUG_popupIn;position:absolute;top:calc(100% + 4px);left:0;overflow:auto}._8WvOUG_groupLabel{color:var(--dsw-alias-label-tertiary,#8c959f);white-space:nowrap;padding:6px 10px 2px;font-size:11px;font-weight:600}._8WvOUG_option{cursor:pointer;white-space:nowrap;color:var(--dsw-alias-label-primary,#1f2328);border-radius:6px;justify-content:space-between;align-items:center;gap:10px;padding:5px 10px;display:flex}._8WvOUG_optionActive{background:var(--dsw-alias-interactive-bg-hover,#0000000d)}._8WvOUG_optionCheck{color:var(--dsw-alias-button-primary-fill,#4a6cf7);flex:none}@keyframes _8WvOUG_popupIn{0%{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}._8WvOUG_search{flex:160px;min-width:140px}._8WvOUG_search::placeholder{color:var(--dsw-alias-label-tertiary,#8c959f)}._8WvOUG_checkLabel{cursor:pointer;align-items:center;gap:5px;display:inline-flex}._8WvOUG_selectionBar{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-2,#f2f4f7);border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;display:flex}._8WvOUG_selectedCount{font-weight:600}._8WvOUG_batchActions{gap:8px;margin-left:auto;display:inline-flex}._8WvOUG_holdNote{color:var(--dsw-alias-state-warn-primary,#b45309);font-size:12px}._8WvOUG_list{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:var(--dsw-shadow-lv1,0 1px 3px #00000014);border-radius:10px;flex-direction:column;display:flex;overflow:hidden}._8WvOUG_empty{text-align:center;color:var(--dsw-alias-label-tertiary,#8c959f);padding:36px 24px}._8WvOUG_row{border-bottom:1px solid var(--dsw-alias-border-l1,#e1e5ea);align-items:flex-start;gap:10px;padding:10px 12px;transition:background-color .14s;display:flex}._8WvOUG_row:last-child{border-bottom:0}._8WvOUG_row:hover{background:var(--dsw-alias-interactive-bg-hover,#0000000a)}._8WvOUG_rowSelected{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 10%, transparent);box-shadow:inset 3px 0 0 0 var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_rowSelected:hover{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 14%, transparent)}._8WvOUG_rowMain{flex-direction:column;flex:1;gap:4px;min-width:0;display:flex}._8WvOUG_rowTitleLine{flex-wrap:wrap;align-items:center;gap:6px;display:flex}._8WvOUG_rowTitle{overflow-wrap:anywhere;font-weight:600}._8WvOUG_rowMeta{color:var(--dsw-alias-label-secondary,#57606a);flex-wrap:wrap;gap:4px 12px;font-size:12px;display:flex}._8WvOUG_rowId{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 7%, transparent);overflow-wrap:anywhere;border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace;font-size:11px}._8WvOUG_rowActions{white-space:nowrap;flex-direction:row;align-items:center;gap:2px;display:flex}._8WvOUG_chip{white-space:nowrap;border:1px solid #0000;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500}._8WvOUG_chipSuccess{color:var(--dsw-alias-state-success-primary,#2f9e6e);background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#2f9e6e) 12%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary,#2f9e6e) 24%, transparent)}._8WvOUG_chipWarn{color:var(--dsw-alias-state-warn-primary,#b45309);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#b45309) 12%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#b45309) 24%, transparent)}._8WvOUG_chipDanger{color:var(--dsw-alias-state-error-primary,#d64545);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 10%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 26%, transparent)}._8WvOUG_chipBusiness{color:var(--dsw-alias-state-business-primary,#4a5fa8);background:color-mix(in srgb, var(--dsw-alias-state-business-primary,#4a5fa8) 10%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary,#4a5fa8) 22%, transparent)}._8WvOUG_chipNeutral{color:var(--dsw-alias-label-secondary,#57606a);background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 6%, transparent)}._8WvOUG_issueText{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_muted{color:var(--dsw-alias-label-secondary,#57606a)}._8WvOUG_failText{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_moreRow{justify-content:center;align-items:center;gap:10px;padding:10px;display:flex}._8WvOUG_overlay{background:var(--dsw-alias-bg-mask-1,#0f121980);backdrop-filter:var(--dsw-mask-blur,blur(10px));z-index:1000;justify-content:center;align-items:center;padding:16px;animation:.16s _8WvOUG_overlayIn;display:flex;position:fixed;inset:0}._8WvOUG_modal{box-sizing:border-box;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);border:1px solid var(--dsw-alias-border-l2,#d0d7de);width:min(560px,94vw);max-height:min(82vh,100% - 32px);box-shadow:var(--dsw-shadow-lv3,0 16px 48px #00000038);border-radius:14px;outline:none;flex-direction:column;gap:12px;padding:18px 20px;animation:.18s _8WvOUG_modalIn;display:flex;overflow:hidden}._8WvOUG_modalDanger{border-top:3px solid var(--dsw-alias-state-error-primary,#d64545);border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 40%, transparent)}._8WvOUG_modalWide{width:min(680px,94vw)}._8WvOUG_modalTitle{flex:none;font-size:15px;font-weight:600}._8WvOUG_modalDanger ._8WvOUG_modalTitle{color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_modalActions{flex:none;justify-content:flex-end;gap:8px;margin-top:auto;display:flex}@keyframes _8WvOUG_overlayIn{0%{opacity:0}to{opacity:1}}@keyframes _8WvOUG_modalIn{0%{opacity:0;transform:translateY(8px)scale(.98)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){._8WvOUG_overlay,._8WvOUG_modal,._8WvOUG_popup{animation:none}._8WvOUG_button,._8WvOUG_tab,._8WvOUG_linkButton,._8WvOUG_row,._8WvOUG_select,._8WvOUG_selectChevron{transition:none}}._8WvOUG_confirmBody{flex-direction:column;flex:auto;gap:5px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_confirmLine{color:var(--dsw-alias-label-secondary,#57606a)}._8WvOUG_confirmTotal{color:var(--dsw-alias-state-error-primary,#d64545);padding:3px 0;font-size:14px;font-weight:700}._8WvOUG_dangerCallout{border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 26%, transparent);border-left:3px solid var(--dsw-alias-state-error-primary,#d64545);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 7%, transparent);color:var(--dsw-alias-state-error-primary,#d64545);border-radius:8px;margin-top:4px;padding:9px 12px;font-weight:600}._8WvOUG_ackRow{border:1px dashed color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 40%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#d64545) 5%, transparent);cursor:pointer;border-radius:8px;align-items:center;gap:8px;margin-top:4px;padding:8px 10px;display:flex}._8WvOUG_batchBody{flex-direction:column;flex:auto;gap:8px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_progressBar{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 10%, transparent);border-radius:999px;height:8px;overflow:hidden}._8WvOUG_progressFill{border-radius:inherit;background:var(--dsw-alias-button-primary-fill,#4a6cf7);height:100%;transition:width .2s}._8WvOUG_progressFillDanger{background:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_batchStats{color:var(--dsw-alias-label-secondary,#57606a);flex-wrap:wrap;gap:4px 14px;font-size:12px;display:flex}._8WvOUG_batchList{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);border-radius:8px;flex-direction:column;gap:4px;max-height:200px;margin:0;padding:8px 12px;font-size:12px;list-style:none;display:flex;overflow:auto}._8WvOUG_batchList li{align-items:baseline;gap:8px;display:flex}._8WvOUG_previewBody{flex-direction:column;flex:auto;gap:8px;min-height:0;display:flex;overflow-y:auto}._8WvOUG_previewMeta{color:var(--dsw-alias-label-secondary,#57606a);flex-direction:column;gap:4px;font-size:12px;display:flex}._8WvOUG_previewSection{color:var(--dsw-alias-label-primary,#1f2328);font-weight:600}._8WvOUG_previewList{flex-direction:column;gap:6px;max-height:280px;margin:0;padding:0;list-style:none;display:flex;overflow:auto}._8WvOUG_previewList li{overflow-wrap:anywhere;border-radius:8px;gap:8px;padding:8px 10px;display:flex}._8WvOUG_previewUser{background:color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 9%, transparent)}._8WvOUG_previewAssistant{background:color-mix(in srgb, var(--dsw-alias-label-primary,#1f2328) 4%, transparent)}._8WvOUG_previewRole{text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-secondary,#57606a);flex:none;padding-top:2px;font-size:10px;font-weight:700}._8WvOUG_previewUser ._8WvOUG_previewRole{color:var(--dsw-alias-button-primary-fill,#4a6cf7)}._8WvOUG_autoPanel{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-2,#f2f4f7);border-radius:10px;flex-direction:column;gap:8px;padding:12px 14px;display:flex}._8WvOUG_autoTitle{font-weight:600}._8WvOUG_autoRow{flex-wrap:wrap;align-items:center;gap:12px;display:flex}._8WvOUG_autoActions{flex-wrap:wrap;gap:8px;display:flex}._8WvOUG_daysRow{align-items:center;gap:6px;display:inline-flex}._8WvOUG_daysInput{border:1px solid var(--dsw-alias-border-l2,#d0d7de);background:var(--dsw-alias-bg-layer-1,#fff);width:76px;color:var(--dsw-alias-label-primary,#1f2328);border-radius:8px;padding:3px 8px;transition:border-color .14s}._8WvOUG_inputInvalid{border-color:var(--dsw-alias-state-error-primary,#d64545)}._8WvOUG_autoPreviewBox{border:1px solid var(--dsw-alias-border-l1,#e1e5ea);background:var(--dsw-alias-bg-layer-1,#fff);border-radius:8px;flex-direction:column;gap:4px;padding:10px 12px;display:flex}._8WvOUG_autoStats{color:var(--dsw-alias-label-secondary,#57606a);flex-direction:column;gap:3px;font-size:12px;display:flex}._8WvOUG_autoBasis{color:var(--dsw-alias-label-secondary,#57606a);border-top:1px solid var(--dsw-alias-border-l1,#e1e5ea);padding-top:8px;font-size:12px;line-height:1.6}._8WvOUG_button:focus-visible,._8WvOUG_dangerButton:focus-visible,._8WvOUG_linkButton:focus-visible,._8WvOUG_tab:focus-visible,._8WvOUG_select:focus-visible,._8WvOUG_search:focus-visible,._8WvOUG_daysInput:focus-visible{outline:2px solid color-mix(in srgb, var(--dsw-alias-button-primary-fill,#4a6cf7) 60%, transparent);outline-offset:1px}@media (width<=640px){._8WvOUG_batchActions{width:100%;margin-left:0}}" } } })
 });
 
 //# sourceMappingURL=client.js.map

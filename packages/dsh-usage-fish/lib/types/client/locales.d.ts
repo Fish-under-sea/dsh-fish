@@ -1,11 +1,4 @@
-/**
- * dsh-usage locale dictionaries (zh/en). The zh dictionary is the key source;
- * `en` mirrors its full key set (packages/AGENTS.md bilingual discipline).
- * @module @fish-under-sea/dsh-usage-fish/client/locales
- */
-/** Dictionary namespace this package registers. */
 export declare const NS = "dsh-web-ui-usage";
-/** Chinese copy. */
 export declare const zh: {
     'usage.title': string;
     'usage.tab.usage': string;
@@ -89,22 +82,13 @@ export declare const zh: {
     'settings.reset': string;
     'settings.invalidNumber': string;
 };
-/** English mirror; every zh key present. */
 export declare const en: Record<UsageKey, string>;
 export type UsageKey = keyof typeof zh;
-/**
- * Active dictionary, picked by the document language at call time. The
- * section resolves its copy the same tiny way the pet's DOM-injected surface
- * does (the settings section has no framework locale seat of its own).
- */
 export declare function dictionary(): Record<UsageKey, string>;
-/** Resolve a provider's display name through the active dictionary when it has a key. */
 export declare function providerDisplayName(providerId: string, fallback: string): string;
-/** Translate a key with optional `{name}` template params; missing keys degrade to the key. */
 export declare function t(key: string, params?: Record<string, unknown>): string;
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface LocaleNamespaceMap {
-        /** dsh-usage UI copy. */
         'dsh-web-ui-usage': UsageKey;
     }
 }

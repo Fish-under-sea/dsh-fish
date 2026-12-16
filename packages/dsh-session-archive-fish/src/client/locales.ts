@@ -1,18 +1,8 @@
-/**
- * dsh-session-archive locale dictionaries (zh/en). The zh dictionary is the
- * key source; `en` mirrors its full key set (packages/AGENTS.md bilingual
- * discipline). Russian copy ships centrally in dsh-i18n.
- * @module @fish-under-sea/dsh-session-archive-fish/client/locales
- */
 
-// Type-only: the locale service translate signature. The locale service
-// itself is injected by the host through ctx.locale, never imported here.
-import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 
-/** Dictionary namespace this package registers. */
 export const NS = 'dsh-web-ui-session-archive'
 
-/** Chinese copy (key source). */
 export const zh = {
   'arch.nav': '已归档会话',
   'arch.title': '会话归档管理',
@@ -104,6 +94,7 @@ export const zh = {
   'arch.reason.not-found': '会话不存在',
   'arch.reason.already-archived': '会话已归档',
   'arch.reason.not-archived': '会话未归档',
+  'arch.reason.pinned': '会话已置顶，不参与自动归档',
   'arch.reason.family-protected': '会话族中存在受保护成员，已整族跳过',
   'arch.reason.unreadable': '无法读取会话数据',
   'arch.reason.missing-seam': '当前 SDK 环境不支持该操作',
@@ -146,7 +137,6 @@ export const zh = {
 
 export type ArchKey = keyof typeof zh
 
-/** English mirror (same key set). */
 export const en: Record<ArchKey, string> = {
   'arch.nav': 'Archived sessions',
   'arch.title': 'Session Archive Manager',
@@ -238,6 +228,7 @@ export const en: Record<ArchKey, string> = {
   'arch.reason.not-found': 'Session not found',
   'arch.reason.already-archived': 'Session already archived',
   'arch.reason.not-archived': 'Session is not archived',
+  'arch.reason.pinned': 'Session is pinned and excluded from automatic archiving',
   'arch.reason.family-protected': 'Family contains a protected member; the whole family was skipped',
   'arch.reason.unreadable': 'Session data unreadable',
   'arch.reason.missing-seam': 'Not supported by the current SDK environment',
@@ -278,53 +269,23 @@ export const en: Record<ArchKey, string> = {
   'arch.current.badge': 'current',
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
-    /** dsh-session-archive UI copy. */
     'dsh-web-ui-session-archive': ArchKey
   }
 }
 
-/**
- * Unwired fallback dictionary, picked by the document language at call time.
- * A zh/en-only pick, so it can only ever answer the two languages this
- * package ships: it stays in force exactly while the locale service seat
- * below is unwired.
- */
 export function dictionary(): Record<ArchKey, string> {
-  // Chinese keeps the Chinese table; every other UI language falls back to English.
   const lang = (typeof document !== 'undefined' && document.documentElement.lang !== '' ? document.documentElement.lang : 'zh').toLowerCase()
   return lang.startsWith('zh') ? zh : en
 }
 
-/**
- * Locale-service translate seat, wired by the browser apply() through
- * ctx.locale.bind(NS) (setRuntimeTranslate). The bound function resolves the
- * ACTIVE language at call time, so every card surface reads the dictionary
- * the host currently serves: this package's zh/en plus any language a pack
- * registers for this namespace (dsh-i18n's ru), walked along that language's
- * declared fallback chain. Reading the document language instead sent every
- * non-en language into the zh branch, which left the card body Chinese while
- * the nav label of the same namespace localized correctly.
- *
- * Undefined until wired, so the document-language fallback above stays in
- * force when the locale service is absent or a caller runs before the
- * plugin mounts.
- */
 let runtimeT: Translate<string> | undefined
 
-/**
- * Wire the locale-service translate seat; pass undefined to restore the
- * document-language fallback.
- */
 export function setRuntimeTranslate(translate: Translate<string> | undefined): void {
   runtimeT = translate
 }
 
-/**
- * Translate a key with optional `{name}` template params in the active
- * language; a missing key degrades to the key itself.
- */
 export function t(key: string, params?: Record<string, unknown>): string {
   if (runtimeT !== undefined) return runtimeT(key, params)
   let text: string = (dictionary() as Record<string, string>)[key] ?? key
