@@ -3,10 +3,14 @@ import type {} from '@deepseek-ai/dsh-host-webserver'
 import type { SettingsNamespace } from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
 import { mountOnce } from './mount-once.ts'
-import { UsageService, type UsageServiceOptions } from './host/usage-service.ts'
+import { UsageService, UsageSpendBridge, type UsageServiceOptions } from './host/usage-service.ts'
+import type { DshUsageServiceFace } from './core/spend-budget.ts'
 import { captureConnection } from './host/connection-trust.ts'
 import { DEFAULT_CNY_PER_USD, resolveSpendDisplay, type SpendDisplay } from './core/spend.ts'
-import { makeUsageDayRoute, makeUsageOverviewRoute, makeUsageRefreshRoute } from './host/routes.ts'
+import { makeUsageApplyRoute, makeUsageDayRoute, makeUsageNotesRoute, makeUsageOverviewRoute, makeUsagePartnerRoute, makeUsageRefreshRoute, makeUsageUpdateRoute } from './host/routes.ts'
+import { UsageUpdateCoordinator } from './host/update-service.ts'
+import { createUsageReleaseNotesLoader } from './host/update-notes.ts'
+import { UsageUpdateRunner } from './host/update-runner.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
@@ -22,6 +26,10 @@ export const name = 'dsh-usage'
 export const inject = ['webServer']
 
 export const USAGE_SETTINGS_NAMESPACE = 'dsh-usage' as SettingsNamespace
+
+export const DSH_USAGE_SERVICE = 'dshUsage' as const
+
+export type { DshUsageServiceFace } from './core/spend-budget.ts'
 
 
 interface ConfigRef<T> {
@@ -93,7 +101,27 @@ export function resolveConfig(config?: UsageConfigFields): ResolvedConfig {
 let pendingStop: Promise<unknown> | undefined
 
 
+function provideBudgetService(ctx: Context, face: DshUsageServiceFace): () => void {
+  try {
+    const provide = (ctx as { provide?: unknown }).provide
+    if (typeof provide === 'function') {
+      const dispose = (provide as (name: string, value: unknown) => (() => void) | undefined).call(ctx, DSH_USAGE_SERVICE, face)
+      if (typeof dispose === 'function') return dispose
+    }
+  } catch {
+
+  }
+  try {
+    const reflect = (ctx as { reflect?: { provide?: (name: string, value: unknown) => () => void } }).reflect
+    if (typeof reflect?.provide === 'function') return reflect.provide(DSH_USAGE_SERVICE, face)
+  } catch {
+
+  }
+  return () => undefined
+}
+
 export const apply = mountOnce('@fish-under-sea/dsh-usage-fish', (ctx: Context, config?: UsageConfigFields): void => {
+  const bridge = new UsageSpendBridge()
   let live = true
   let service: UsageService | undefined
   let disposeRoutes: (() => void) | undefined
@@ -103,10 +131,24 @@ export const apply = mountOnce('@fish-under-sea/dsh-usage-fish', (ctx: Context, 
 
 
   const mountRoutes = (next: UsageService): (() => void) => {
+    const updateCoordinator = new UsageUpdateCoordinator({ ctx })
+    const updateRunner = new UsageUpdateRunner({ ctx })
+    const notesLoader = createUsageReleaseNotesLoader()
     const disposers = [
       makeUsageOverviewRoute(ctx, next, connection),
       makeUsageDayRoute(ctx, next, connection),
       makeUsageRefreshRoute(ctx, next, connection),
+      makeUsagePartnerRoute(ctx, connection),
+      makeUsageUpdateRoute(ctx, connection, async () => {
+        const view = await updateCoordinator.getView()
+        const job = await updateRunner.getActiveSummary()
+        return { ...view, job }
+      }),
+      makeUsageNotesRoute(ctx, connection, async () => {
+        const view = await updateCoordinator.getView()
+        return notesLoader(view.current, view.latest)
+      }),
+      makeUsageApplyRoute(ctx, connection, updateRunner, () => updateCoordinator.resolveApplyTarget()),
     ]
       .map((route) => ctx.webServer.register(route))
     return () => {
@@ -117,6 +159,7 @@ export const apply = mountOnce('@fish-under-sea/dsh-usage-fish', (ctx: Context, 
 
         }
       }
+      updateCoordinator.dispose()
     }
   }
 
@@ -128,12 +171,14 @@ export const apply = mountOnce('@fish-under-sea/dsh-usage-fish', (ctx: Context, 
     if (!value.enabled) return
     const next = new UsageService(ctx, value)
     service = next
+    bridge.attach(next)
     next.start()
     disposeRoutes = mountRoutes(next)
   }
 
 
   const stop = (): void => {
+    bridge.attach(undefined)
     disposeRoutes?.()
     disposeRoutes = undefined
     const stopping = service?.stop()
@@ -167,6 +212,14 @@ export const apply = mountOnce('@fish-under-sea/dsh-usage-fish', (ctx: Context, 
 
 
   ctx.on('loader/volatile-update', () => { rearm() })
+
+  ctx.effect(() => {
+    const disposeService = provideBudgetService(ctx, bridge)
+    return () => {
+      disposeService()
+      bridge.dispose()
+    }
+  }, 'dsh-usage: budget query service')
 
   ctx.effect(() => {
     rearm()

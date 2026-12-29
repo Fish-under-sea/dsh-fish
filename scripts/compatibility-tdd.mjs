@@ -1,7 +1,7 @@
 /**
  * 兼容性回归：每个包都必须带顶层 `engines.dsh`，且该范围在 DSH 自己的判定方式
- * （semver.satisfies + includePrerelease）下接受当前 0.3.0 线，
- * 拒绝更旧的 0.2.x 与下一条主线 0.4.0。
+ * （semver.satisfies + includePrerelease）下接受当前 0.4.0 线，
+ * 拒绝更旧的 0.3.x / 0.2.x 与下一条主线 0.5.0。
  */
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -26,17 +26,17 @@ test('every package declares a top-level engines.dsh range', () => {
   }
 })
 
-test('engines.dsh accepts the 0.3.0 release-candidate and stable line', () => {
+test('engines.dsh accepts the 0.4.0 release-candidate and stable line', () => {
   for (const { path, json } of manifests) {
-    for (const runtime of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0', '0.3.1-alpha.1', '0.3.1']) {
+    for (const runtime of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0', '0.4.1-alpha.1', '0.4.1']) {
       assert.ok(satisfies(runtime, json.engines.dsh), `${path} should accept dsh ${runtime}`)
     }
   }
 })
 
-test('engines.dsh rejects legacy 0.2.x and next-major 0.4.0 runtimes', () => {
+test('engines.dsh rejects legacy 0.2.x / 0.3.x and next-major 0.5.0 runtimes', () => {
   for (const { path, json } of manifests) {
-    for (const runtime of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.4.0-alpha.1', '0.4.0', '1.0.0']) {
+    for (const runtime of ['0.2.2-rc.5', '0.3.0-rc.2', '0.3.0-rc.5', '0.4.0-alpha.3', '0.5.0-alpha.1', '0.5.0', '1.0.0']) {
       assert.ok(!satisfies(runtime, json.engines.dsh), `${path} should reject dsh ${runtime}`)
     }
   }
@@ -49,12 +49,13 @@ test('dsh.engines.dsh mirrors the top-level range', () => {
   }
 })
 
-test('compatibility.json lists 0.3.0-rc.2 as recommended and retains 0.2.2-rc.5 / 0.2.1-rc.3', () => {
+test('compatibility.json lists 0.4.0-rc.1 as recommended and retains 0.3.0-rc.2 / 0.2.2-rc.5 / 0.2.1-rc.3', () => {
   const compatibility = JSON.parse(readFileSync('packages/dsh-agent-teams-fish/compatibility.json', 'utf8'))
   const hosts = compatibility.supportedHosts.map(host => host.version)
+  assert.ok(hosts.includes('0.4.0-rc.1'), `supported hosts: ${hosts.join(', ')}`)
   assert.ok(hosts.includes('0.3.0-rc.2'), `supported hosts: ${hosts.join(', ')}`)
   assert.ok(hosts.includes('0.2.2-rc.5'), `supported hosts: ${hosts.join(', ')}`)
   assert.ok(hosts.includes('0.2.1-rc.3'), `supported hosts: ${hosts.join(', ')}`)
-  assert.equal(compatibility.recommendedHost, '0.3.0-rc.2')
-  assert.ok(satisfies(compatibility.recommendedHost, '>=0.3.0-rc.2 <0.4.0-0'))
+  assert.equal(compatibility.recommendedHost, '0.4.0-rc.1')
+  assert.ok(satisfies(compatibility.recommendedHost, '>=0.4.0-rc.1 <0.5.0-0'))
 })

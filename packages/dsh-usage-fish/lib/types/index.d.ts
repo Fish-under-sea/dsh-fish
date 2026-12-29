@@ -15,6 +15,8 @@ declare module '@deepseek-ai/cordis' {
 export declare const name = "dsh-usage";
 export declare const inject: string[];
 export declare const USAGE_SETTINGS_NAMESPACE: SettingsNamespace;
+export declare const DSH_USAGE_SERVICE: "dshUsage";
+export type { DshUsageServiceFace } from './core/spend-budget.ts';
 interface ConfigRef<T> {
     get(): T | undefined;
 }
@@ -45,4 +47,3 @@ export interface ResolvedConfig extends UsageServiceOptions {
 }
 export declare function resolveConfig(config?: UsageConfigFields): ResolvedConfig;
 export declare const apply: (ctx: Context, config?: UsageConfigFields) => void;
-export {};

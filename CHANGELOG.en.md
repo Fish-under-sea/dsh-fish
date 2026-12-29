@@ -4,6 +4,14 @@
 
 ---
 
+## 5.0.0 (2026-12-29)
+
+- **Adapted to DSH `0.4.0-rc.1`**: all 5 members and the aggregate declare `engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"` (Node `^24.22.3 || >=26.13.1`, React `19.3.1`, Cordis `~4.3.0`, Schemastery `~3.21.0`). `4.0.0` (`0.3.x`) and `3.1.0` (`0.2.2`) stay un-deprecated on npm.
+- **`dsh-web` forks synced to v0.4.41**: `dsh-usage-fish` and `dsh-session-archive-fish` synced with upstream `zhu1090093659/dsh-web` **v0.4.41**, updating `shared/` (adding `HelpHint`, `fiber-lifecycle`, and migrating associated service keys to `connection:authentication`) and `scripts/sync-shared.mjs` (27 generated copies committed); `dsh-usage-fish` adds period breakdowns, trend chart, budget service, Kimi Code quotas, and inline update checker retargeted to `@fish-under-sea/dsh-fish` & `@fish-under-sea/dsh-usage-fish`; `dsh-session-archive-fish` integrates `fiber-lifecycle` and SQLite cleanup hardening.
+- **AgentTeams adapted to `0.4.0-rc.1`**: upstream `NanmiCoder/dsh-agent-teams` remains at feature tag **v0.1.34** (MIT); this release retains the MIT `v0.1.34` baseline and independently adapts to `0.4.0-rc.1`—adding `src/workspace-roots.ts` for DSH 0.4 multi-directory `environments` with legacy `workspace.path` fallback, migrating member fallback recovery to `agent/request-finish` (retaining legacy `agent/request-error` with re-entry guards), moving `MessageSourceMap` augmentation to `@deepseek-ai/dsh-llm/types`, and persisting `agent-team.defaultEnabled` for new sessions; full `pnpm verify` and real `0.4.0-rc.1` mock-LLM runtime E2E (`wireRequests=19, switchedRev=3`) pass, synchronized with `Fish-under-sea/dsh-agent-teams-fish`.
+- **Fish-native plugins verified**: `dsh-approval-guide` and `dsh-settings-nav-order` verified against DSH `0.4.0-rc.1` client packages (`dsh-client-ui-conversation`, `dsh-client-ui-approval`, `dsh-client-ui-settings-general`, `dsh-client-commands`, `dsh-client-ui-commands`), with all unit tests passing.
+- **Unified versioning**: all 5 members and the aggregate are bumped to **5.0.0** with exact dependency pins.
+
 ## 4.0.0 (2026-12-16)
 
 - **Adapted to DSH `0.3.0-rc.2`**: all 5 members and the aggregate declare `engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"` (Node `^24.22.3 || >=26.13.1`, React `19.3.1`, Cordis `~4.2.0`, Schemastery `~3.20.0`). `3.1.0` stays un-deprecated on npm for `0.2.2` hosts.

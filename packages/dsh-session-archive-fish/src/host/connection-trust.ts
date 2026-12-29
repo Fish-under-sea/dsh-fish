@@ -14,12 +14,13 @@ export type HostConnectionReader = () => HostConnectionService | undefined
 
 function resolveConnection(ctx: Context): HostConnectionService | undefined {
   try {
-    const candidate = typeof ctx.get === 'function'
-      ? (ctx.get('connection', false) ?? ctx.get('connection'))
-      : (ctx as { connection?: HostConnectionService }).connection
-    return candidate !== undefined && candidate !== null && typeof candidate.admit === 'function'
-      ? candidate
-      : undefined
+    const lookup = (ctx as { get?: (name: string, strict?: boolean) => unknown }).get
+    const candidate: unknown = typeof lookup === 'function'
+      ? (lookup.call(ctx, 'connection', false) ?? lookup.call(ctx, 'connection'))
+      : (ctx as { connection?: unknown }).connection
+    if (candidate === undefined || candidate === null || typeof candidate !== 'object') return undefined
+    const service = candidate as HostConnectionService
+    return typeof service.admit === 'function' ? service : undefined
   } catch {
     return undefined
   }
@@ -36,14 +37,14 @@ export function connectionAdmits(connection: HostConnectionService | undefined, 
 }
 
 /**
- * Captures connection in a scope that injects connection.authentication, because admit(request) resolves it through the calling fiber.
+ * Captures connection in a scope that injects connection:authentication, because admit(request) resolves it through the calling fiber.
  * Falls back to an optional bare lookup when that service is absent.
  */
 export function captureConnection(ctx: Context, effectName: string): HostConnectionReader {
   let captured: HostConnectionService | undefined
   const inject = (ctx as { inject?: (names: readonly string[], callback: (scoped: Context) => unknown) => unknown }).inject
   if (typeof inject === 'function') {
-    inject.call(ctx, ['connection', 'connection.authentication'], (scoped: Context) => {
+    inject.call(ctx, ['connection', 'connection:authentication'], (scoped: Context) => {
       scoped.effect(() => {
         captured = resolveConnection(scoped)
         return () => {

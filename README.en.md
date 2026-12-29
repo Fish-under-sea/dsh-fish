@@ -14,7 +14,7 @@
   <img alt="Node" src="https://img.shields.io/badge/Node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square">
 </p>
 
-<p><b>4.0.0 · Personal DSH (DeepSeek Harness) plugin bundle: 5 plugins adapted for DSH 0.3.0-rc.2 in one pnpm workspace.</b></p>
+<p><b>5.0.0 · Personal DSH (DeepSeek Harness) plugin bundle: 5 plugins adapted for DSH 0.4.0-rc.1 in one pnpm workspace.</b></p>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 ## ✨ Included Plugins (5-in-1)
 
-All 5 members are **4.0.0** and live under `packages/` in this repository. The aggregate itself is **4.0.0**, with exact dependency pins.
+All 5 members are **5.0.0** and live under `packages/` in this repository. The aggregate itself is **5.0.0**, with exact dependency pins.
 
 | Plugin | npm | Capabilities |
 | --- | --- | --- |
@@ -36,27 +36,27 @@ All 5 members are **4.0.0** and live under `packages/` in this repository. The a
 ## 🚀 Quick Install
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@4.0.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-fish@5.0.0
 ```
 
-Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `^24.22.3 || >=26.13.1`; recommended Host **`0.3.0-rc.2`** (compatible with `>=0.3.0-rc.2 <0.4.0-0`, incompatible with `0.2.x`; stay on `3.1.0` for `0.2.2` hosts). Every member retains its own Host compatibility declaration.
+Restart DSH after installation. With no desktop CLI, add the same package in the plugin manager. Requires Node `^24.22.3 || >=26.13.1`; recommended Host **`0.4.0-rc.1`** (compatible with `>=0.4.0-rc.1 <0.5.0-0`, incompatible with `0.3.x` / `0.2.x`; stay on `4.0.0` for `0.3.x` or `3.1.0` for `0.2.2` hosts). Every member retains its own Host compatibility declaration.
 
 ## 📖 What's New & Migration
 
-### What's New in 4.0.0
+### What's New in 5.0.0
 
-**4.0.0: Full adaptation to DSH `0.3.0-rc.2` (React 19 / Cordis 4.2) and latest upstream releases.**
+**5.0.0: Full adaptation to DSH `0.4.0-rc.1` (React 19 / Cordis 4.3 / Schemastery 3.21) and upstream `dsh-web` v0.4.41.**
 
-- **DSH `0.3.0-rc.2` baseline**: All 5 members and the aggregate narrow `engines.dsh` to `>=0.3.0-rc.2 <0.4.0-0` (Node `^24.22.3 || >=26.13.1`, React 19, Cordis `~4.2.0`, Schemastery `~3.20.0`). `3.1.0` stays un-deprecated on npm as the final release for `0.2.2` hosts.
-- **`dsh-web` forks synced to v0.4.27**: `dsh-usage-fish` and `dsh-session-archive-fish` sync with upstream [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) **v0.4.27** (`DocumentStyles` isolation, `0.3` execution hosts, pinned-session archive protection, and concurrency polish), porting `shared/` and `scripts/sync-shared.mjs` (copies committed).
-- **AgentTeams synced to v0.1.34**: `dsh-agent-teams-fish` syncs with upstream [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) **v0.1.34** (`meta().stylesheets` isolated styles, `TeamSessionPanel`, `0.3.0` `spawn`/`fork` fixes), switches tool gating to `0.3.0-rc.2`'s `AgentToolRegistry` + `ctx.tools.include()` to preserve the Enable AgentTeam toggle, and stays synchronized with [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish).
-- **Fish-native plugins adapted**: `dsh-approval-guide` and `dsh-settings-nav-order` now export `meta: () => ({ stylesheets })` for `0.3.0` style isolation with a fallback for legacy loaders.
-- **Unified versioning**: All 5 members and the aggregate share **4.0.0** with exact dependency pins.
+- **DSH `0.4.0-rc.1` baseline**: All 5 members and the aggregate narrow `engines.dsh` to `>=0.4.0-rc.1 <0.5.0-0` (Node `^24.22.3 || >=26.13.1`, React 19, Cordis `~4.3.0`, Schemastery `~3.21.0`). `4.0.0` (`0.3.x` hosts) and `3.1.0` (`0.2.2` hosts) stay un-deprecated on npm.
+- **`dsh-web` forks synced to v0.4.41**: `dsh-usage-fish` and `dsh-session-archive-fish` sync with upstream [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) **v0.4.41** (period/calendar breakdowns, trend chart, budget service, Kimi Code quotas, inline updater retargeted to `@fish-under-sea/dsh-fish` & `@fish-under-sea/dsh-usage-fish`, Cordis 4.3 `fiber-lifecycle` and SQLite cleanup hardening), updating `shared/` and `scripts/sync-shared.mjs` (27 generated copies committed; associated service key migrated to `connection:authentication`).
+- **AgentTeams adapted to `0.4.0-rc.1`**: Upstream [NanmiCoder/dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams) remains at feature tag **v0.1.34** (MIT); this release keeps the MIT `v0.1.34` baseline and independently adapts to `0.4.0-rc.1`—adding `src/workspace-roots.ts` for DSH 0.4 multi-directory workspace `environments`, migrating member fallback recovery to `agent/request-finish` (retaining legacy `agent/request-error` with re-entry guards), migrating `MessageSourceMap` augmentation to `@deepseek-ai/dsh-llm/types`, and persisting `agent-team.defaultEnabled` for new sessions; synchronized with [Fish-under-sea/dsh-agent-teams-fish](https://github.com/Fish-under-sea/dsh-agent-teams-fish).
+- **Fish-native plugins verified**: `dsh-approval-guide` and `dsh-settings-nav-order` verified against DSH `0.4.0-rc.1` approval/composer slots, split `dsh-client-commands` / `commandUi.candidates`, and settings sidebar selectors with all tests green.
+- **Unified versioning**: All 5 members and the aggregate share **5.0.0** with exact dependency pins.
 
 ### Migrating & Coexistence
 
 - Back up `$DSH_HOME`, the profile manifest, patches, and any locally linked sources first.
-- **Host track selection**: Install `@fish-under-sea/dsh-fish@4.0.0` on DSH `0.3.0-rc.2+`; pin `@fish-under-sea/dsh-fish@3.1.0` if staying on DSH `0.2.2`.
+- **Host track selection**: Install `@fish-under-sea/dsh-fish@5.0.0` on DSH `0.4.0-rc.1+`; pin `@fish-under-sea/dsh-fish@4.0.0` on DSH `0.3.x`; pin `@fish-under-sea/dsh-fish@3.1.0` if staying on DSH `0.2.2`.
 - **Retired plugins**: `dsh-ssh-fish` retired in **3.1.0** (**3.0.1** was the last aggregate shipping it); `dsh-better-reasoning-effort-fish` (Issue #2), `dsh-client-ui-task-board-fish`, `dsh-skill-lens-fish`, `dsh-visual-companion` and `dsh-git-sync` retired in **3.0.1** (**2.3.1** was the last aggregate shipping them). All six are removed from this repository and deprecated on npm while remaining installable at pinned versions.
 - **Git Graph remains standalone**: Install `@fish-under-sea/dsh-client-ui-git-graph-fish@1.0.2` separately if needed (never alongside the bundle).
 - **Deprecated releases**: Versions below `2.3.1` and withdrawn `3.0.0` are deprecated on npm; manually clean up legacy standalone rows in the plugin manager before restarting.

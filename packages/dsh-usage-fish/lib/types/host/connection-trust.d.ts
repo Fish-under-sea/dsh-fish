@@ -12,7 +12,7 @@ export interface HostConnectionService {
 export type HostConnectionReader = () => HostConnectionService | undefined;
 export declare function connectionAdmits(connection: HostConnectionService | undefined, request: IncomingMessage): boolean;
 /**
- * Captures connection in a scope that injects connection.authentication, because admit(request) resolves it through the calling fiber.
+ * Captures connection in a scope that injects connection:authentication, because admit(request) resolves it through the calling fiber.
  * Falls back to an optional bare lookup when that service is absent.
  */
 export declare function captureConnection(ctx: Context, effectName: string): HostConnectionReader;

@@ -29,6 +29,7 @@ export declare function isOfficialSessionSqlite(dbPath: string): boolean;
 export declare function readOfficialSqliteSessionIds(dbPath: string): Set<string>;
 export declare function hasOfficialSqliteMarker(dshHome: string, id: string, nativeId?: string): boolean;
 export declare function isSessionRdb(dbPath: string): boolean;
+export declare function hasRdbSession(dbPath: string, id: string): boolean;
 export declare function deleteRdbSession(dbPath: string, id: string): boolean;
 /**
  * Physically remove one session directory. The dir must already be resolved
@@ -36,4 +37,5 @@ export declare function deleteRdbSession(dbPath: string, id: string): boolean;
  * the realpath against the sessions root before the recursive removal, so no
  * caller-supplied path can delete anything outside session storage.
  */
+export declare function assertSessionDirInsideRoot(dirPath: string, sessionsRoot: string): string;
 export declare function removeSessionDir(dirPath: string, sessionsRoot: string): void;

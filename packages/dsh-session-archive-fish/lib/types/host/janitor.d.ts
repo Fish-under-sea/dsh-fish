@@ -10,6 +10,13 @@ export declare class PlanMismatchError extends Error {
 export declare class BusyError extends Error {
     constructor();
 }
+/**
+ * Connected target families over the inventory's parent/child edges, in
+ * `targets` order. Groups are disjoint so a session selected both directly and
+ * through its parent is reserved at most once, and an unreserved member never
+ * leaves its family half-deleted.
+ */
+export declare function groupDeleteFamilies(rows: readonly ArchiveSessionRow[], targets: readonly string[]): string[][];
 export interface ArchiveServiceOptions {
     dshHome?: string;
 }
@@ -79,12 +86,19 @@ export declare class ArchiveService {
     }): Promise<BatchResponse>;
     /**
      * The deletion pipeline, in the crash-safe order: archive markers, then
-     * workspace rows, then per-session storage (rdb rows and files), then the
-     * projection cache, then the archive ledger. A crash between steps leaves
-     * the session unlisted but present — a retry finishes the job; it never
-     * leaves a half-deleted session behind.
+     * workspace rows, then per-session storage (`reservation.delete()` when the
+     * persistence seam supports deletion, else rdb rows and session dirs), then
+     * the projection cache, then the archive ledger. Reservations are taken and
+     * lock-checked before any of those steps; every held reservation is released
+     * in `finally` (`release` is idempotent after `delete`).
      */
     private executeDelete;
+    private deleteBatchResponse;
+    private finishDeletedBookkeeping;
+    private freedBytesOf;
+    private prepareTargetStoragePlan;
+    private executeReservedDelete;
+    private executeLegacyDelete;
     private scrubProjcache;
     private readSync;
     autoPreview(): Promise<AutoPreviewView>;
@@ -92,6 +106,7 @@ export declare class ArchiveService {
     private cycleObservedArchives;
     private archiveInternal;
     private armScheduler;
+    handleExternalSessionsDeleted(sessionIds: readonly string[]): Promise<number>;
     private tick;
     preview(id: string): Promise<SessionPreviewView>;
 }

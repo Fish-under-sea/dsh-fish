@@ -44,6 +44,22 @@ const MANIFEST = [
     targets: ['packages/dsh-usage-fish/src/client/RangeBubble.tsx'],
   },
   {
+    file: 'HelpHint.tsx',
+    source: 'shared/client/settings/HelpHint.tsx',
+    targets: [
+      'packages/dsh-usage-fish/src/client/HelpHint.tsx',
+      'packages/dsh-session-archive-fish/src/client/HelpHint.tsx',
+    ],
+  },
+  {
+    file: 'help-hint.module.css',
+    source: 'shared/client/settings/help-hint.module.css',
+    targets: [
+      'packages/dsh-usage-fish/src/client/help-hint.module.css',
+      'packages/dsh-session-archive-fish/src/client/help-hint.module.css',
+    ],
+  },
+  {
     file: 'web-extension-page.ts',
     source: 'shared/client/settings/web-extension-page.ts',
     targets: ['packages/dsh-usage-fish/src/client/web-extension-page.ts'],
@@ -64,7 +80,10 @@ const MANIFEST = [
   {
     file: 'main-session.ts',
     source: 'shared/client/main-session.ts',
-    targets: ['packages/dsh-session-archive-fish/src/client/main-session.ts'],
+    targets: [
+      'packages/dsh-session-archive-fish/src/client/main-session.ts',
+      'packages/dsh-usage-fish/src/client/main-session.ts',
+    ],
   },
   {
     file: 'dsh-home.ts',
@@ -109,6 +128,13 @@ const MANIFEST = [
     targets: [
       'packages/dsh-usage-fish/src/host/http.ts',
       'packages/dsh-session-archive-fish/src/host/http.ts',
+    ],
+  },
+  {
+    file: 'fiber-lifecycle.ts',
+    source: 'shared/host/fiber-lifecycle.ts',
+    targets: [
+      'packages/dsh-session-archive-fish/src/host/fiber-lifecycle.ts',
     ],
   },
 ]

@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { UsageDayView, UsageOverviewView } from '../core/types.ts';
 import { type SpendDisplay } from '../core/spend.ts';
+import { type DshUsageServiceFace, type SpendSample, type SpendTotals } from '../core/spend-budget.ts';
+export type { DshUsageServiceFace } from '../core/spend-budget.ts';
 export interface SpendWatch {
     accruedCny: number;
     since: number;
@@ -17,9 +19,12 @@ export declare class UsageService {
     private readonly persistDir;
     private readonly ledgerPath;
     private readonly snapshotsPath;
+    private readonly spendEventsPath;
     private ledger;
     private readonly snapshots;
     private spendWatch;
+    private spendSamples;
+    private readonly spendListeners;
     private readonly sessionRoutes;
     private current;
     private sessionListenerDisposer;
@@ -30,6 +35,7 @@ export declare class UsageService {
     private flushChain;
     private loaded;
     private disposed;
+    isDisposed(): boolean;
     private lastPrune;
     private descriptorSnapshot;
     private settingsDisposer;
@@ -38,9 +44,14 @@ export declare class UsageService {
     stop(): Promise<void>;
     applyOptions(options: UsageServiceOptions): void;
     refresh(): Promise<void>;
-    overview(): UsageOverviewView;
+    overview(range?: {
+        from: string;
+        to: string;
+    }): UsageOverviewView;
     private currentView;
     day(dateKey: string): UsageDayView;
+    spendSince(sinceMs: number): SpendTotals;
+    onSpend(listener: (sample: SpendSample) => void): () => void;
     private daySummary;
     private familyUsageToday;
     private accrueDeepSeekSpend;
@@ -68,4 +79,13 @@ export declare class UsageService {
     private resolveDeepSeekAuthBalanceSpec;
     private deepseekAccountService;
     private probeDeepSeekAccount;
+}
+export declare class UsageSpendBridge implements DshUsageServiceFace {
+    private current;
+    private detachCurrent;
+    private readonly listeners;
+    attach(service: UsageService | undefined): void;
+    spendSince(sinceMs: number): SpendTotals | undefined;
+    onSpend(listener: (sample: SpendSample) => void): () => void;
+    dispose(): void;
 }

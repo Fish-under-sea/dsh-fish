@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-approval-guide
 
-**4.0.0 · Approval Guide**
+**5.0.0 · Approval Guide**
 
 Adds Chinese action, risk and rationale notes to approval prompts.
 
@@ -17,10 +17,10 @@ When the composer is empty, clicking Send fills in and sends “继续任务，�
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-approval-guide@4.0.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-approval-guide@5.0.0
 ```
 
-Also included in `@fish-under-sea/dsh-fish@4.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@5.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
@@ -30,6 +30,6 @@ Node requirement: `^24.22.3 || >=26.13.1`. Host compatibility follows this packa
 
 ## Maintenance and Attribution
 
-4.0.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
+5.0.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
 
 Fish-native plugin. License: MIT.

@@ -4,6 +4,7 @@
  */
 import { type ReactNode } from 'react';
 import type { CardShell } from './settings-form.ts';
+export { HelpHint } from './HelpHint.tsx';
 export declare const CARD_COPY_KEYS: readonly ["settings.collapse", "settings.expand", "settings.notExposed", "settings.readOnly", "settings.saveFailed"];
 export type CardCopyKey = (typeof CARD_COPY_KEYS)[number];
 export type SettingsCardKey<TKey extends string = string> = TKey | CardCopyKey;
@@ -39,8 +40,10 @@ export interface FieldProps {
     id: string;
     label: string;
     hint: string;
-    /** Full hint text exposed as the paragraph title when the visible hint is shortened. */
+    /** Full hint text shown inside the help bubble when a shorter label is desired. */
     hintTitle?: string;
+    /** Accessible name for the help trigger; defaults to label. */
+    helpLabel?: string;
     text: string;
     /** True when the effective value comes from the user layer. */
     overridden: boolean;
@@ -91,8 +94,13 @@ export declare function SegmentField(props: {
     disabled: boolean;
     invalid: boolean;
     onEdit: (text: string) => void;
+    groupClassName?: string;
 }): import("react").JSX.Element;
 export type FieldPresentation = 'select' | 'segment';
+/** Four options or wide labels take a full row under the label rather than wrapping inside one pill track. */
+export declare function shouldStackSegmentOptions(options: ReadonlyArray<{
+    label: string;
+}>): boolean;
 export declare function BooleanField(props: FieldProps & {
     inheritLabel: string;
     onLabel: string;
@@ -108,6 +116,7 @@ export declare function ChoiceField(props: FieldProps & {
     }>;
     /** Defaults to select because deployment-defined choice lists may outgrow a segment row. */
     presentation?: FieldPresentation;
+    groupClassName?: string;
 }): import("react").JSX.Element;
 /**
  * Uses a real button with role="switch" so keyboard and assistive activation announce state.
@@ -120,4 +129,3 @@ export declare function ToggleSwitch(props: {
     disabled?: boolean;
     onChange: (next: boolean) => void;
 }): import("react").JSX.Element;
-export {};

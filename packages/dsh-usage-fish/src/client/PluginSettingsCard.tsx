@@ -6,7 +6,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { CardShell } from './settings-form.ts'
+import { HelpHint } from './HelpHint.tsx'
 import { RangeBubble } from './RangeBubble.tsx'
+
+export { HelpHint } from './HelpHint.tsx'
 import { SegmentGroup } from './SegmentGroup.tsx'
 import css from './settings-card.module.css'
 
@@ -180,8 +183,10 @@ export interface FieldProps {
   id: string
   label: string
   hint: string
-  /** Full hint text exposed as the paragraph title when the visible hint is shortened. */
+  /** Full hint text shown inside the help bubble when a shorter label is desired. */
   hintTitle?: string
+  /** Accessible name for the help trigger; defaults to label. */
+  helpLabel?: string
   text: string
   /** True when the effective value comes from the user layer. */
   overridden: boolean
@@ -193,6 +198,19 @@ export interface FieldProps {
   onEdit: (text: string) => void
   /** Clears the field so it re-inherits the composition layer. */
   onReset: () => void
+}
+
+function FieldHeadLabel(props: { id?: string, label: string, hint?: string, hintTitle?: string, helpLabel?: string }) {
+  return (
+    <span className={css.labelGroup}>
+      {props.id === undefined
+        ? <span className={css.label}>{props.label}</span>
+        : <label className={css.label} htmlFor={props.id}>{props.label}</label>}
+      {props.hint !== undefined && props.hint !== ''
+        ? <HelpHint content={props.hintTitle ?? props.hint} label={props.helpLabel ?? `? ${props.label}`} />
+        : null}
+    </span>
+  )
 }
 
 /**
@@ -216,10 +234,15 @@ export function ValueField(props: FieldProps & {
     else apply.revert()
     event.currentTarget.blur()
   }
+  const { range } = props
+  const baseInputClass = props.invalid ? css.inputInvalid : css.input
+  const inputClass = props.numeric === true && range === undefined
+    ? `${baseInputClass} ${css.inputNumeric}`
+    : baseInputClass
   const input = (
     <input
       id={props.id}
-      className={props.invalid ? css.inputInvalid : css.input}
+      className={inputClass}
       type="text"
       {...props.numeric === true ? { inputMode: 'numeric' as const } : {}}
       {...props.invalid ? { 'aria-invalid': true } : {}}
@@ -238,12 +261,11 @@ export function ValueField(props: FieldProps & {
       }}
     />
   )
-  const { range } = props
   const typed = Number(props.text)
   return (
     <div className={css.field}>
       <div className={css.head}>
-        <label className={css.label} htmlFor={props.id}>{props.label}</label>
+        <FieldHeadLabel id={props.id} label={props.label} hint={props.hint} hintTitle={props.hintTitle} helpLabel={props.helpLabel} />
         {props.overridden
           ? (
             <span className={css.badges}>
@@ -279,9 +301,7 @@ export function ValueField(props: FieldProps & {
             {input}
           </RangeBubble>
         )}
-      <p className={props.invalid ? css.invalid : css.hint} title={props.hintTitle}>
-        {props.invalid ? props.invalidLabel : props.hint}
-      </p>
+      {props.invalid ? <p className={css.invalid}>{props.invalidLabel}</p> : null}
     </div>
   )
 }
@@ -446,7 +466,7 @@ export function SelectField(props: {
         onClick={onTriggerClick}
         onKeyDown={onKeyDown}
       >
-        <span className={css.selectLabel}>{label}</span>
+        <span className={css.selectLabel} title={label}>{label}</span>
         <svg
           width="14"
           height="14"
@@ -492,6 +512,7 @@ export function SegmentField(props: {
   disabled: boolean
   invalid: boolean
   onEdit: (text: string) => void
+  groupClassName?: string
 }) {
   return (
     <SegmentGroup
@@ -499,6 +520,7 @@ export function SegmentField(props: {
       role="group"
       aria-label={props.label}
       aria-invalid={props.invalid || undefined}
+      className={props.groupClassName}
     >
       {props.options.map((option, index) => {
         const active = option.value === props.value
@@ -525,6 +547,16 @@ export function SegmentField(props: {
 
 export type FieldPresentation = 'select' | 'segment'
 
+/** Four options or wide labels take a full row under the label rather than wrapping inside one pill track. */
+export function shouldStackSegmentOptions(options: ReadonlyArray<{ label: string }>): boolean {
+  if (options.length > 3) return true
+  let units = 0
+  for (const option of options) {
+    for (const ch of option.label) units += (ch.codePointAt(0) ?? 0) > 0x2e7f ? 2 : 1
+  }
+  return units > 24
+}
+
 export function BooleanField(props: FieldProps & {
   inheritLabel: string
   onLabel: string
@@ -533,12 +565,16 @@ export function BooleanField(props: FieldProps & {
   presentation?: FieldPresentation
 }) {
   const segmented = props.presentation !== 'select'
+  const options = [
+    { value: '', label: props.inheritLabel },
+    { value: 'true', label: props.onLabel },
+    { value: 'false', label: props.offLabel },
+  ]
+  const stacked = segmented && shouldStackSegmentOptions(options)
   return (
-    <div className={css.field}>
+    <div className={stacked ? `${css.field} ${css.fieldWide}` : css.field}>
       <div className={css.head}>
-        {segmented
-          ? <span className={css.label}>{props.label}</span>
-          : <label className={css.label} htmlFor={props.id}>{props.label}</label>}
+        <FieldHeadLabel id={segmented ? undefined : props.id} label={props.label} hint={props.hint} hintTitle={props.hintTitle} helpLabel={props.helpLabel} />
         {props.overridden
           ? (
             <span className={css.badges}>
@@ -560,11 +596,7 @@ export function BooleanField(props: FieldProps & {
           <SegmentField
             id={props.id}
             label={props.label}
-            options={[
-              { value: '', label: props.inheritLabel },
-              { value: 'true', label: props.onLabel },
-              { value: 'false', label: props.offLabel },
-            ]}
+            options={options}
             value={props.text}
             disabled={props.disabled}
             invalid={props.invalid}
@@ -574,18 +606,14 @@ export function BooleanField(props: FieldProps & {
         : (
           <SelectField
             id={props.id}
-            options={[
-              { value: '', label: props.inheritLabel },
-              { value: 'true', label: props.onLabel },
-              { value: 'false', label: props.offLabel },
-            ]}
+            options={options}
             value={props.text}
             disabled={props.disabled}
             invalid={props.invalid}
             onEdit={props.onEdit}
           />
         )}
-      <p className={css.hint} title={props.hintTitle}>{props.hint}</p>
+      {props.invalid ? <p className={css.invalid}>{props.invalidLabel}</p> : null}
     </div>
   )
 }
@@ -595,15 +623,15 @@ export function ChoiceField(props: FieldProps & {
   choices: ReadonlyArray<{ value: string; label: string }>
   /** Defaults to select because deployment-defined choice lists may outgrow a segment row. */
   presentation?: FieldPresentation
+  groupClassName?: string
 }) {
   const segmented = props.presentation === 'segment'
   const options = [{ value: '', label: props.inheritLabel }, ...props.choices]
+  const stacked = segmented && shouldStackSegmentOptions(options)
   return (
-    <div className={css.field}>
+    <div className={stacked ? `${css.field} ${css.fieldWide}` : css.field}>
       <div className={css.head}>
-        {segmented
-          ? <span className={css.label}>{props.label}</span>
-          : <label className={css.label} htmlFor={props.id}>{props.label}</label>}
+        <FieldHeadLabel id={segmented ? undefined : props.id} label={props.label} hint={props.hint} hintTitle={props.hintTitle} helpLabel={props.helpLabel} />
         {props.overridden
           ? (
             <span className={css.badges}>
@@ -630,6 +658,7 @@ export function ChoiceField(props: FieldProps & {
             disabled={props.disabled}
             invalid={props.invalid}
             onEdit={props.onEdit}
+            groupClassName={props.groupClassName}
           />
         )
         : (
@@ -642,9 +671,7 @@ export function ChoiceField(props: FieldProps & {
             onEdit={props.onEdit}
           />
         )}
-      <p className={props.invalid ? css.invalid : css.hint} title={props.hintTitle}>
-        {props.invalid ? props.invalidLabel : props.hint}
-      </p>
+      {props.invalid ? <p className={css.invalid}>{props.invalidLabel}</p> : null}
     </div>
   )
 }

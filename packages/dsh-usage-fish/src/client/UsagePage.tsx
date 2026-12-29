@@ -1,16 +1,17 @@
 
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { t } from './locales.ts'
 import styles from './usage.module.css'
+import { PartnerBanner } from './PartnerBanner.tsx'
 import { ChoiceField, PluginSettingsCard, ToggleSwitch, ValueField } from './PluginSettingsCard.tsx'
 import { POLL_INTERVAL_RANGE, SPEND_CURRENCIES, type UsageSettingsCardFace, type UsageSettingsCardState } from './usage-settings-card.ts'
 
 
-export function UsagePage(props: { card: UsageSettingsCardState; face: UsageSettingsCardFace; enabled: boolean; children: ReactNode }): ReactNode {
-  const { card, face, enabled } = props
+export function UsagePage(props: { card: UsageSettingsCardState; face: UsageSettingsCardFace; enabled: boolean; children: ReactNode; rootRef?: Ref<HTMLUListElement> }): ReactNode {
+  const { card, face, enabled, rootRef } = props
   return (
-    <ul className={styles.sectionList} data-dsh-plugin="usage">
+    <ul ref={rootRef} className={styles.sectionList} data-dsh-plugin="usage">
       <PluginSettingsCard
         t={t}
         titleKey="usage.title"
@@ -34,6 +35,7 @@ export function UsagePage(props: { card: UsageSettingsCardState; face: UsageSett
         onSave={face.save}
         onDiscard={face.discard}
       >
+        {enabled ? <PartnerBanner /> : null}
         {props.children}
         {card.exposed ? <SettingsRows card={card} face={face} /> : null}
       </PluginSettingsCard>

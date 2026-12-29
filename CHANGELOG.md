@@ -4,6 +4,14 @@
 
 ---
 
+## 5.0.0（2026-12-29）
+
+- **全面适配 DSH `0.4.0-rc.1`**：5 个成员与聚合包的 `engines.dsh` 统一更新为 `>=0.4.0-rc.1 <0.5.0-0`（Node `^24.22.3 || >=26.13.1`、React `19.3.1`、Cordis `~4.3.0`、Schemastery `~3.21.0`）。`4.0.0`（`0.3.x` 线）与 `3.1.0`（`0.2.2` 线）保留在 npm 不弃用。
+- **`dsh-web` 派生包追平 v0.4.41**：`dsh-usage-fish` 与 `dsh-session-archive-fish` 追平上游 `zhu1090093659/dsh-web` **v0.4.41**，同步 `shared/`（新增 `HelpHint`、`fiber-lifecycle`、关联服务键迁移至 `connection:authentication`）与 `scripts/sync-shared.mjs`（27 份副本提交随包分发）；`dsh-usage-fish` 新增区间统计/趋势图/预算服务/Kimi Code 配额/内联更新检查器（定向至 `@fish-under-sea/dsh-fish` 与 `@fish-under-sea/dsh-usage-fish`）；`dsh-session-archive-fish` 接入 `fiber-lifecycle` 与 SQLite 清理加固。
+- **AgentTeams 适配 `0.4.0-rc.1`**：上游 `NanmiCoder/dsh-agent-teams` 最新功能 tag 仍为 **v0.1.34**（MIT），本版保持 MIT `v0.1.34` 基线并独立完成 `0.4.0-rc.1` 全量适配——新增 `src/workspace-roots.ts` 支持 DSH 0.4 多目录 `environments` 工作区解析与旧 `workspace.path` 兜底，成员模型回退迁移至 `agent/request-finish`（保留 `agent/request-error` 回退与防重入守卫），`MessageSourceMap` 声明迁至 `@deepseek-ai/dsh-llm/types`，「启用AgentTeam」开关同步持久化 `agent-team.defaultEnabled` 供新会话沿用；全量 `pnpm verify` 与真实 `0.4.0-rc.1` 宿主 mock-LLM 运行态 E2E（`wireRequests=19, switchedRev=3`）全绿，并同步更新专属仓库 `Fish-under-sea/dsh-agent-teams-fish`。
+- **Fish 原生插件核验**：`dsh-approval-guide` 与 `dsh-settings-nav-order` 针对 `0.4.0-rc.1` 客户端包（`dsh-client-ui-conversation` / `dsh-client-ui-approval` / `dsh-client-ui-settings-general` / `dsh-client-commands` / `dsh-client-ui-commands`）完成插槽、DOM 选择器与命令服务核验，全量测试通过。
+- **统一版本**：5 个成员与聚合包统一升至 **5.0.0**，依赖逐项精确固定。
+
 ## 4.0.0（2026-12-16）
 
 - **全面适配 DSH `0.3.0-rc.2`**：5 个成员与聚合包的 `engines.dsh` 统一更新为 `>=0.3.0-rc.2 <0.4.0-0`（Node `^24.22.3 || >=26.13.1`、React `19.3.1`、Cordis `~4.2.0`、Schemastery `~3.20.0`）。`3.1.0` 保留在 npm 不弃用，供 `0.2.2` 旧线宿主使用。

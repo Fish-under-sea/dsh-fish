@@ -26,6 +26,10 @@ export interface UsageDaySummary {
     date: string;
     totals: UsageTokenTotals;
 }
+export interface UsageDayPoint {
+    date: string;
+    totals: UsageTokenTotals;
+}
 export interface UsageDayView {
     date: string;
     totals: UsageTokenTotals;
@@ -57,6 +61,13 @@ export interface UsageWindowSummary {
     to: string;
     totals: UsageTokenTotals;
     providers: UsageProviderSummary[];
+}
+export interface UsageWindowView {
+    from: string;
+    to: string;
+    totals: UsageTokenTotals;
+    providers: UsageProviderSummary[];
+    daily: UsageDayPoint[];
 }
 export interface ObservedSpendView {
     cny: number;
@@ -91,6 +102,7 @@ export interface UsageOverviewView {
         availableDays?: string[];
         range?: UsageWindowSummary;
         all?: UsageWindowSummary;
+        window?: UsageWindowView;
         observedSpend?: ObservedSpendView;
     };
 }

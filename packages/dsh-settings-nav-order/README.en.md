@@ -1,6 +1,6 @@
 # @fish-under-sea/dsh-settings-nav-order
 
-**4.0.0 · Settings Navigation and Command Menu Order**
+**5.0.0 · Settings Navigation and Command Menu Order**
 
 Reorders settings navigation and the slash-command menu.
 
@@ -23,10 +23,10 @@ The `acp` and `acp-cache` descriptions also follow the Chinese or English interf
 ## Installation
 
 ```sh
-dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@4.0.0
+dsh plugin --profile <profile> add @fish-under-sea/dsh-settings-nav-order@5.0.0
 ```
 
-Also included in `@fish-under-sea/dsh-fish@4.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
+Also included in `@fish-under-sea/dsh-fish@5.0.0`. Do not expand duplicate rows through both aggregate and standalone bundles. Restart DSH after installation; use the desktop plugin manager when no CLI is available.
 
 ## Configuration and Safety
 
@@ -40,6 +40,6 @@ Node requirement: `^24.22.3 || >=26.13.1`. Host compatibility follows this packa
 
 ## Maintenance and Attribution
 
-4.0.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
+5.0.0 is a coordinated release number. Historical documentation remains in Git; see [aggregate changelog](https://github.com/Fish-under-sea/dsh-fish/blob/main/CHANGELOG.en.md).
 
 Fish-native plugin. License: MIT.
